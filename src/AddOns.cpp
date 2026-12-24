@@ -408,7 +408,7 @@ void load(const std::filesystem::path& place, bool received)
 
 const std::vector<AddOn>& addOns() { return g_addOns; }
 
-void loadAddOns(const std::filesystem::path& folder)
+std::vector<std::filesystem::path> addOnsIn(const std::filesystem::path& folder)
 {
     std::vector<std::filesystem::path> places;
     std::error_code ignored;
@@ -424,7 +424,12 @@ void loadAddOns(const std::filesystem::path& folder)
             places.push_back(place);
     }
     std::ranges::sort(places);
-    for (const std::filesystem::path& place : places)
+    return places;
+}
+
+void loadAddOns(const std::filesystem::path& folder)
+{
+    for (const std::filesystem::path& place : addOnsIn(folder))
         attempt(place.filename().string(), [&] { load(place, false); });
 }
 

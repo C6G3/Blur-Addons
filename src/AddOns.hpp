@@ -31,6 +31,9 @@ struct AddOn {
 /// Everything that is in the game now. Only for the thread that runs the menus.
 const std::vector<AddOn>& addOns();
 
+/// The folders and files of every add-on in there that is switched on. Anything else, a text file say, isn't one.
+std::vector<std::filesystem::path> addOnsIn(const std::filesystem::path& folder);
+
 /// Brings every add-on of the folder into the game. To be called right after the game has read its own data,
 /// before it makes its lists of cars and so on from them.
 void loadAddOns(const std::filesystem::path& folder);

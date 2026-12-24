@@ -77,14 +77,12 @@ std::string ask(void* ui, const std::string& code)
 /// Packs every add-on, lets it arrive in another folder, and brings it into the running game.
 void loadLate(const std::filesystem::path& addOns, const std::filesystem::path& received)
 {
-    for (const auto& entry : std::filesystem::directory_iterator(addOns)) {
-        if (!addon::switchedOn(entry.path()))
-            continue;
-        addon::Source source(entry.path());
+    for (const std::filesystem::path& place : addon::addOnsIn(addOns)) {
+        addon::Source source(place);
         const std::vector<char> package = addon::makePackage(source);
-        const std::filesystem::path folder = received / (entry.path().stem().string() + "-" + addon::shortText(addon::hashOf(package)));
+        const std::filesystem::path folder = received / (place.stem().string() + "-" + addon::shortText(addon::hashOf(package)));
         addon::unpackPackage(package, folder);
-        check(addon::loadReceived(folder), std::format("{} arrives while the game runs ({:.1f} MB)", entry.path().filename().string(), static_cast<double>(package.size()) / 1048576));
+        check(addon::loadReceived(folder), std::format("{} arrives while the game runs ({:.1f} MB)", place.filename().string(), static_cast<double>(package.size()) / 1048576));
     }
 }
 
