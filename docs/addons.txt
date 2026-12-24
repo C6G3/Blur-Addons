@@ -5,4 +5,4 @@ scripts\BlurAddOns.log says what came along when the game started, and what was 
 
 Cars of other players in your network end up in _received. You can delete that folder at any time.
 
-More: README.md in this folder, or https://github.com/C6G3/Blur-Addons
+More: README.md in this folder, or https://github.com/C6G3/BlurAddOns

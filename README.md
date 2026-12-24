@@ -8,7 +8,7 @@ who have this plugin get your car from you while you meet; everybody else sees o
 
 ## Install
 
-1. Get the newest `BlurAddOns-….zip` from the [Releases](https://github.com/C6G3/Blur-Addons/releases) page.
+1. Get the newest `BlurAddOns-….zip` from the [Releases](https://github.com/C6G3/BlurAddOns/releases) page.
 2. Close Blur and unpack the zip into the game's folder, where `Blur.exe` is. There is a file `scripts\BlurAddOns.asi` then,
    and a folder `addons` for the cars.
 3. Is there a `dinput8.dll` next to `Blur.exe`? If not, Blur needs an ASI loader first: take the one out of
@@ -118,7 +118,7 @@ BlurScriptHook 0.7.)
 **Not tried in the running game yet:** the network, and the choice of cars in split screen. Both were tried with the game's
 own code outside the game: two programs play two PCs, the car travels from one to the other in half a second, and the race
 starts with the real car on both; a third one without the plugin gets the stand-in. If you try it with two real PCs, please
-[say how it went](https://github.com/C6G3/Blur-Addons/issues).
+[say how it went](https://github.com/C6G3/BlurAddOns/issues).
 
 ## Build it yourself
 
