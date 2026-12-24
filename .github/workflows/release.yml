@@ -1,0 +1,63 @@
+name: release
+
+# Every push to main is built. Pushing a tag such as v0.8.0 also publishes the plugin as a GitHub Release, with a zip to
+# unpack into the game's folder. Most tests need the game's own Blur.exe, so they only run on a PC that has it:
+# .\build.ps1 -Test
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+jobs:
+  build:
+    runs-on: windows-2022 # has Visual Studio 2022, which CMakePresets.json asks for
+    permissions:
+      contents: write # create the release and upload the zip
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check that the tag matches the version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          $version = [regex]::Match((Get-Content CMakeLists.txt -Raw), 'project\(\w+ VERSION ([\d.]+)').Groups[1].Value
+          if ("v$version" -ne $env:GITHUB_REF_NAME) {
+              throw "The tag $env:GITHUB_REF_NAME doesn't match the version $version in CMakeLists.txt."
+          }
+
+      - name: Build
+        run: .\build.ps1
+
+      - name: Test the way of a car from PC to PC
+        run: |
+          New-Item test -ItemType Directory | Out-Null
+          .\build\tests\Release\exchange_test.exe test
+          exit $LASTEXITCODE
+
+      - name: Pack
+        run: |
+          $zip = "BlurAddOns-$env:GITHUB_REF_NAME.zip".Replace('/', '-')
+          New-Item dist\addons -ItemType Directory | Out-Null
+          Copy-Item docs\addons.txt "dist\addons\Put cars in here.txt"
+          Copy-Item README.md dist\addons\README.md
+          Copy-Item LICENSE dist\addons\LICENSE.txt
+          Compress-Archive -Path dist\scripts, dist\addons -DestinationPath $zip
+          "ZIP=$zip" | Add-Content $env:GITHUB_ENV
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BlurAddOns
+          path: ${{ env.ZIP }}
+          if-no-files-found: error
+
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME $env:ZIP --title "BlurAddOns $env:GITHUB_REF_NAME" `
+            --notes-file "docs/releases/$env:GITHUB_REF_NAME.md"
+          exit $LASTEXITCODE

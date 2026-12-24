@@ -1,0 +1,50 @@
+#pragma once
+// Add-ons bring new things into the game, for example a car. They stand in the folder "addons" next to Blur.exe,
+// each in a folder of its own:
+//
+//   addons\chiron\addon.ini                       what the plugin has to know about it (doesn't have to be there)
+//   addons\chiron\chiron.bin                      data that the game reads together with its own
+//   addons\chiron\models\vehicles\chiron.model    files, in the same folders as in the game's archives
+//   addons\chiron\ui\data\chiron.bpr              pictures for the menus
+//   addons\chiron\loc\chiron.loc                  texts for the menus
+//   addons\chiron\audio\chiron.wbl                which sound banks its sound graphs need
+//
+// The same as one file is addons\chiron.pak; tools/make_pak.py makes it out of the folder, and when both are
+// there, the folder counts. An add-on that is nothing but data can also be a single .bin in "addons".
+// tools/make_car.py makes the folder of a car.
+
+#include <filesystem>
+#include <string>
+#include <vector>
+
+namespace addon {
+
+struct AddOn {
+    std::string name;            ///< chiron, or chiron.pak
+    std::filesystem::path place; ///< its folder or file
+    std::vector<int> cars;       ///< what the game's functions want: Amax.LoadCar(number)
+    std::string standIn;         ///< addon.ini, StandIn: the car of the game that others see who don't have it
+    bool shared = true;          ///< addon.ini, Share: others in a LAN race may have it
+    bool received = false;       ///< it came from another player
+};
+
+/// Everything that is in the game now. Only for the thread that runs the menus.
+const std::vector<AddOn>& addOns();
+
+/// Brings every add-on of the folder into the game. To be called right after the game has read its own data,
+/// before it makes its lists of cars and so on from them.
+void loadAddOns(const std::filesystem::path& folder);
+
+/// The same for a single one from another player, while the game runs. Not during a race. It can't take the place of
+/// anything that is there. Returns whether it is in the game now.
+bool loadReceived(const std::filesystem::path& place);
+
+/// Steps into the game where it reads which sounds need which files, so that it also reads the lists of add-ons.
+/// Without this they are silent. Returns false when that fails.
+bool hookSounds();
+
+/// Adds the pictures and texts of the add-ons to the game's menus. To be called for every frame of the menus:
+/// they are only there after a while, and the game forgets all texts when the language changes.
+void updateMenus();
+
+} // namespace addon

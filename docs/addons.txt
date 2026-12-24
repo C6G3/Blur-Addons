@@ -1,0 +1,8 @@
+Cars for Blur go into this folder: each as a folder of its own, or as one .pak file.
+
+To take a car out, delete it, or put a _ in front of its name to switch it off.
+scripts\BlurAddOns.log says what came along when the game started, and what was refused.
+
+Cars of other players in your network end up in _received. You can delete that folder at any time.
+
+More: README.md in this folder, or https://github.com/C6G3/Blur-Addons
