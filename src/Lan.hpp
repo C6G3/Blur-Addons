@@ -5,7 +5,8 @@
 // give its player another one. So:
 //   - what goes out names the stand-in instead, a car that every copy of the game has. Players without this plugin
 //     simply see that one.
-//   - PCs with the plugin tell each other which car it really is (Exchange.hpp), and send it to those who don't have it.
+//   - PCs with the plugin tell each other which car it really is, and what it takes to see, feel and hear it (Exchange.hpp).
+//     Nobody gets the add-on itself: nothing of it stays, and only its owner can drive the car.
 //   - right before a race starts, each PC puts the real cars back into the list of who drives what.
 // The other players need nothing but the plugin, and the race goes on without them having it.
 

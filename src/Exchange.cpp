@@ -28,7 +28,7 @@ using namespace std::chrono_literals;
 enum class Kind : std::uint8_t { Cars = 1, Want = 2, Block = 3 };
 
 constexpr std::uint32_t kMagic = 0x58434142; // "BACX"
-constexpr std::uint8_t kVersion = 1;
+constexpr std::uint8_t kVersion = 2; // until 0.9 there was more of an add-on in a package, and it stayed on the other PC
 
 struct Head {
     std::uint32_t magic;
@@ -175,7 +175,7 @@ public:
         return cars;
     }
 
-    std::optional<std::filesystem::path> folderOf(const DrivenCar& car)
+    std::optional<Visitor> visitor(const DrivenCar& car)
     {
         const std::scoped_lock lock(m_mutex);
         if (const auto ready = m_ready.find(car.hash); ready != m_ready.end())
@@ -407,9 +407,7 @@ private:
                 wanted.push_back(entry.car);
         }
         for (const DrivenCar& car : wanted) {
-            if (!m_transfers.contains(car.hash) && !startTransfer(car))
-                continue;
-            Transfer& transfer = m_transfers.at(car.hash);
+            Transfer& transfer = m_transfers.contains(car.hash) ? m_transfers.at(car.hash) : startTransfer(car);
             if (transfer.first == transfer.here.size())
                 finish(car, transfer);
             else if (const std::optional<Address> owner = ownerOf(car.hash))
@@ -418,30 +416,15 @@ private:
         return !wanted.empty();
     }
 
-    /// Returns false when the car is on this PC already, from an earlier time.
-    bool startTransfer(const DrivenCar& car)
+    Transfer& startTransfer(const DrivenCar& car)
     {
-        try {
-            if (const std::filesystem::path folder = folderFor(car); std::filesystem::is_directory(folder)) {
-                Source source(folder);
-                if (hashOf(makePackage(source)) == car.hash) {
-                    const std::scoped_lock lock(m_mutex);
-                    m_ready.insert_or_assign(car.hash, folder);
-                    return false;
-                }
-            }
-        } catch (const std::exception&) { // then it comes again
-        }
         Transfer transfer;
         const std::size_t blocks = (car.size + kBlock - 1) / kBlock;
         transfer.bytes.resize(car.size);
         transfer.here.resize(blocks);
         transfer.asked.resize(blocks);
-        m_transfers.emplace(car.hash, std::move(transfer));
-        return true;
+        return m_transfers.emplace(car.hash, std::move(transfer)).first->second;
     }
-
-    std::filesystem::path folderFor(const DrivenCar& car) const { return m_options.folder / (car.name + "-" + shortText(car.hash)); }
 
     std::optional<Address> ownerOf(const Hash& hash) const
     {
@@ -486,16 +469,16 @@ private:
         std::string problem = "it arrived damaged";
         try {
             if (hashOf(transfer.bytes) == car.hash) {
-                unpackPackage(transfer.bytes, folderFor(car));
+                Visitor visitor = unpackPackage(transfer.bytes, m_options.folder / (car.name + "-" + shortText(car.hash)));
                 const std::scoped_lock lock(m_mutex);
-                m_ready.insert_or_assign(car.hash, folderFor(car));
+                m_ready.insert_or_assign(car.hash, std::move(visitor));
                 problem.clear();
             }
         } catch (const std::exception& error) {
             problem = error.what();
         }
         if (!problem.empty()) {
-            failure("LAN: the car \"{}\" can't be used: {}.", car.name, problem);
+            failure("LAN: the car \"{}\" of another player is refused: {}. You see one of the game's cars in its place.", car.name, problem);
             const std::scoped_lock lock(m_mutex);
             m_refused.insert(car.hash);
             m_wanted.erase(car.hash);
@@ -525,7 +508,7 @@ private:
     bool m_quiet = false;
     std::map<std::uint64_t, Sender> m_senders;
     std::map<Hash, Wanted> m_wanted;
-    std::map<Hash, std::filesystem::path> m_ready;
+    std::map<Hash, Visitor> m_ready;
     std::set<Hash> m_refused;
 
     std::atomic<bool> m_stop = false;
@@ -541,7 +524,7 @@ void Exchange::update(std::vector<Address> others, std::vector<DrivenCar> ours, 
 }
 
 std::vector<DrivenCar> Exchange::theirs() const { return m_worker->theirs(); }
-std::optional<std::filesystem::path> Exchange::folderOf(const DrivenCar& car) { return m_worker->folderOf(car); }
+std::optional<Visitor> Exchange::visitor(const DrivenCar& car) { return m_worker->visitor(car); }
 void Exchange::loseSome(double share) { m_worker->loss = share; }
 
 } // namespace addon

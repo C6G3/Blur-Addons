@@ -1,9 +1,10 @@
 #pragma once
-// Carries add-on cars from PC to PC in a local network.
+// Lets the PCs in a local network see, feel and hear each other's add-on cars.
 //
 // Every PC tells the others once a second which add-on cars its players drive. A PC that doesn't have such a car asks
-// for it piece by piece and writes it into a folder. All of it goes through one UDP port, on a thread of its own. This
-// part knows nothing of the game: Lan.cpp tells it who plays, and brings cars that have arrived into the game.
+// for it piece by piece: for its data, its 3D models and its sounds, nothing else of the add-on. All of it goes through
+// one UDP port, on a thread of its own. This part knows nothing of the game: Lan.cpp tells it who plays, and brings cars
+// that have arrived into the game.
 
 #include "Package.hpp"
 
@@ -39,21 +40,21 @@ struct DrivenCar {
     int standIn = 0;         ///< the car of the game that stands for it where it isn't known
     std::string name;        ///< of the add-on
     Hash hash{};             ///< of its package
-    std::uint32_t size = 0;  ///< of its package; 0: its owner keeps it for himself
+    std::uint32_t size = 0;  ///< of its package; 0: others only see the stand-in
 };
 
 class Exchange {
 public:
     struct Options {
         Address here;                 ///< the port to use, and 0.0.0.0 for all networks of this PC
-        std::filesystem::path folder; ///< for the cars of others
+        std::filesystem::path folder; ///< for the 3D models and sounds of others' cars
         std::uint32_t maxSize = 0;    ///< bytes
         bool send = true;
         bool receive = true;
     };
 
-    /// Gives the package of one of our add-ons, by its name. Called on the thread of the exchange. Nothing in it: the car
-    /// isn't for others.
+    /// Gives the package of one of our add-ons, by its name. Called on the thread of the exchange. Nothing in it: others
+    /// only see the stand-in.
     using MakePackage = std::function<std::vector<char>(const std::string& name)>;
 
     /// Throws std::runtime_error when the port can't be used.
@@ -67,8 +68,8 @@ public:
     /// What the others drive, as far as they have said so lately.
     std::vector<DrivenCar> theirs() const;
 
-    /// The folder with a car of theirs, once it is here. Asking for one that isn't is what brings it.
-    std::optional<std::filesystem::path> folderOf(const DrivenCar& car);
+    /// A car of theirs, once it is here and has been checked. Asking for one that isn't is what brings it.
+    std::optional<Visitor> visitor(const DrivenCar& car);
 
     /// For the tests: loses this share of all packets.
     void loseSome(double share);

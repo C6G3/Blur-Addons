@@ -20,6 +20,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace addon {
 namespace {
@@ -191,16 +192,16 @@ std::vector<char> packageOf(const std::string& name, const std::map<std::string,
 
 std::unique_ptr<Exchange> openExchange()
 {
-    std::map<std::string, std::filesystem::path> shared; // for the thread of the exchange, so it's a copy
+    std::map<std::string, std::filesystem::path> places; // for the thread of the exchange, so it's a copy
     for (const AddOn& addOn : addOns())
         if (addOn.shared && !addOn.received)
-            shared.emplace(addOn.name, addOn.place);
+            places.emplace(addOn.name, addOn.place);
     return std::make_unique<Exchange>(
-        Exchange::Options{.here = {g_settings.network, g_settings.port}, .folder = g_settings.received, .maxSize = g_settings.maxSize, .send = g_settings.send, .receive = g_settings.receive},
-        [shared](const std::string& name) { return packageOf(name, shared); });
+        Exchange::Options{.here = {g_settings.network, g_settings.port}, .folder = g_settings.cache, .maxSize = g_settings.maxSize, .send = g_settings.send, .receive = g_settings.receive},
+        [places](const std::string& name) { return packageOf(name, places); });
 }
 
-/// Brings a car of another player into the game, or gets it from him first.
+/// Brings the car of another player into the game, or asks his PC for it first.
 void bring(const DrivenCar& car)
 {
     const std::string driver = driverOf(car);
@@ -210,13 +211,13 @@ void bring(const DrivenCar& car)
         tell(std::format("{} drives \"{}\", which isn't here. You see another car", driver, car.name));
         return;
     }
-    const std::optional<std::filesystem::path> folder = g_exchange->folderOf(car);
-    if (!folder) {
+    std::optional<Visitor> visitor = g_exchange->visitor(car);
+    if (!visitor) {
         tell(std::format("{} drives \"{}\" ({:.1f} MB), it is on its way", driver, car.name, car.size / 1048576.0));
         return;
     }
     g_tried.insert(car.hash);
-    if (loadReceived(*folder)) {
+    if (loadVisitor(std::move(*visitor))) {
         if (const blur::Car* standIn = blur::findCar(car.standIn)) { // the same as on his PC
             const std::scoped_lock lock(g_mutex);
             g_standIns.try_emplace(car.car, StandIn{standIn->number, standIn->content});

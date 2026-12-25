@@ -13,6 +13,8 @@
 // there, the folder counts. An add-on that is nothing but data can also be a single .bin in "addons".
 // tools/make_car.py makes the folder of a car.
 
+#include "Package.hpp"
+
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -24,8 +26,8 @@ struct AddOn {
     std::filesystem::path place; ///< its folder or file
     std::vector<int> cars;       ///< what the game's functions want: Amax.LoadCar(number)
     std::string standIn;         ///< addon.ini, StandIn: the car of the game that others see who don't have it
-    bool shared = true;          ///< addon.ini, Share: others in a LAN race may have it
-    bool received = false;       ///< it came from another player
+    bool shared = true;          ///< addon.ini, Share: others in a LAN race see it and not the stand-in
+    bool received = false;       ///< it is the car of another player, and nobody drives it here
 };
 
 /// Everything that is in the game now. Only for the thread that runs the menus.
@@ -38,9 +40,9 @@ std::vector<std::filesystem::path> addOnsIn(const std::filesystem::path& folder)
 /// before it makes its lists of cars and so on from them.
 void loadAddOns(const std::filesystem::path& folder);
 
-/// The same for a single one from another player, while the game runs. Not during a race. It can't take the place of
-/// anything that is there. Returns whether it is in the game now.
-bool loadReceived(const std::filesystem::path& place);
+/// The same for the car of another player, while the game runs. Not during a race. It can't take the place of anything
+/// that is there. Returns whether it is in the game now.
+bool loadVisitor(Visitor visitor);
 
 /// Steps into the game where it reads which sounds need which files, so that it also reads the lists of add-ons.
 /// Without this they are silent. Returns false when that fails.

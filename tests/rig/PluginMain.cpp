@@ -53,6 +53,7 @@ void run()
         rig::runUiFrame(ui);
     std::string log = rig::contentOf("scripts/BlurAddOns.log");
     check(has(log, "BlurAddOns ") && !has(log, "ERROR") && !has(log, "!"), "it starts without a complaint");
+    check(std::filesystem::exists("addons") && !std::filesystem::exists("addons/_cache") && !std::filesystem::exists("addons/_received"), "nothing is left of other players' cars");
     if (both) {
         const std::string other = rig::contentOf("scripts/BlurScriptHook.log");
         check(has(other, "BlurScriptHook ") && !has(other, "ERROR") && !has(other, "different code"), "so does BlurScriptHook");

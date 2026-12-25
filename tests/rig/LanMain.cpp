@@ -1,7 +1,7 @@
 // blur_lan: a LAN session between two "PCs" on this one, each with the game's own code and the plugin. tests/lan.py
 // starts both and gives them what they need.
 //
-//   blur_lan <Blur.exe> <folder from packs.py> <folder with add-ons> <folder for the cars of others> <1 or 2>
+//   blur_lan <Blur.exe> <folder from packs.py> <folder with add-ons> <folder for both PCs> <1 or 2>
 //
 // PC 1 drives the first car of its add-ons. PC 2 drives a car of the game and hasn't got any add-ons. A third player,
 // without the plugin, drives the car that PC 1 shows to those who don't have its add-on.
@@ -225,7 +225,7 @@ void run(const std::filesystem::path& folder, const std::filesystem::path& addOn
     if (MH_Initialize() != MH_OK || !addon::hookSounds())
         throw std::runtime_error("the game's functions can't be hooked");
     addon::Settings settings;
-    settings.received = received / std::format("pc {}", here);
+    settings.cache = received / std::format("pc {}", here);
     settings.network = {127, 0, 0, static_cast<std::uint8_t>(here)};
     settings.port = 20198;
     check(addon::startLan(settings), std::format("PC {} starts", here));
@@ -248,7 +248,7 @@ void run(const std::filesystem::path& folder, const std::filesystem::path& addOn
 int main(int argc, char** argv)
 {
     if (argc != 6) {
-        std::puts("blur_lan <Blur.exe> <folder from packs.py> <folder with add-ons> <folder for the cars of others> <1 or 2>");
+        std::puts("blur_lan <Blur.exe> <folder from packs.py> <folder with add-ons> <folder for both PCs> <1 or 2>");
         return 2;
     }
     try {

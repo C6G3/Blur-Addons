@@ -1,18 +1,17 @@
 #include "Package.hpp"
 
 #include "Bytes.hpp"
-#include "Text.hpp"
+#include "CarFiles.hpp"
 
 #include <windows.h>
 
 #include <bcrypt.h>
 
 #include <algorithm>
-#include <cctype>
 #include <format>
 #include <fstream>
+#include <iterator>
 #include <stdexcept>
-#include <string_view>
 #include <utility>
 
 namespace addon {
@@ -21,32 +20,6 @@ namespace {
 // A package: "BADN", the number of files, and for each its name and its bytes. Both start with their length.
 constexpr std::uint32_t kMagic = 0x4E444142;
 constexpr std::uint32_t kMostFiles = 200;
-constexpr std::size_t kLongestName = 120;
-
-/// Letters, digits and what else is common in the names of files. Windows does something special with others, with
-/// names that start or end with a dot, and with names like NUL.
-bool isPlainName(std::string_view name)
-{
-    constexpr std::string_view kReserved[] = {"con", "prn", "aux", "nul", "com", "lpt", "conin$", "conout$"};
-    std::string_view rest = name;
-    std::string_view stem = takeUntil(rest, '.');
-    while (!stem.empty() && std::isdigit(static_cast<unsigned char>(stem.back())) != 0)
-        stem.remove_suffix(1);
-    return !name.empty() && name.front() != '.' && name.front() != '_' && name.front() != ' ' && name.back() != '.' && name.back() != ' '
-        && std::ranges::all_of(name, [](char c) { return std::isalnum(static_cast<unsigned char>(c)) != 0 || std::string_view(" ._-").find(c) != std::string_view::npos; })
-        && std::ranges::none_of(kReserved, [&](std::string_view word) { return compareNoCase(stem, word) == 0; });
-}
-
-/// Whether a file is one that a car needs on another PC. This is also what keeps the files of strangers where they
-/// belong: one of these folders, one of these endings, a plain name.
-bool belongs(const std::string& file)
-{
-    constexpr std::pair<std::string_view, std::string_view> kKinds[] = {
-        {"", ".bin"}, {"models\\vehicles", ".model"}, {"models\\vehicles\\wheels", ".model"}, {"audio", ".baf"},
-        {"audio", ".wbl"}, {"audio\\dat", ".dat"}, {"loc", ".loc"}};
-    return file.size() <= kLongestName && isPlainName(std::filesystem::path(file).filename().string())
-        && std::ranges::any_of(kKinds, [&](const auto& kind) { return isKind(file, kind.first, kind.second); });
-}
 
 } // namespace
 
@@ -74,9 +47,7 @@ std::string shortText(const Hash& hash) { return std::format("{:02x}{:02x}{:02x}
 std::vector<char> makePackage(Source& source)
 {
     std::vector<std::string> files;
-    for (const std::string& file : source.files())
-        if (belongs(file))
-            files.push_back(file);
+    std::ranges::copy_if(source.files(), std::back_inserter(files), isCarFile);
     if (files.size() > kMostFiles)
         throw std::runtime_error("it has too many files");
     ByteWriter package;
@@ -84,6 +55,7 @@ std::vector<char> makePackage(Source& source)
     package.put(static_cast<std::uint32_t>(files.size()));
     for (const std::string& file : files) {
         const std::vector<char> content = source.read(file);
+        checkCarFile(file, content);
         package.putText(file);
         package.put(static_cast<std::uint32_t>(content.size()));
         package.putBytes(content);
@@ -91,7 +63,7 @@ std::vector<char> makePackage(Source& source)
     return package.take();
 }
 
-void unpackPackage(std::span<const char> package, const std::filesystem::path& folder)
+Visitor unpackPackage(std::span<const char> package, const std::filesystem::path& folder)
 {
     ByteReader reader(package);
     if (reader.get<std::uint32_t>() != kMagic)
@@ -99,17 +71,28 @@ void unpackPackage(std::span<const char> package, const std::filesystem::path& f
     const auto count = reader.get<std::uint32_t>();
     if (count == 0 || count > kMostFiles)
         throw std::runtime_error("the package is damaged");
-    std::filesystem::remove_all(folder);
-    for (std::uint32_t i = 0; i < count; ++i) {
+    std::vector<std::pair<std::string, std::span<const char>>> files;
+    for (std::uint32_t i = 0; i < count; ++i) { // nothing is written before everything is checked
         const std::string file = reader.getText();
         const std::span<const char> content = reader.getBytes(reader.get<std::uint32_t>());
-        if (!belongs(file))
-            throw std::runtime_error("the package has a file that doesn't belong there: " + file.substr(0, kLongestName));
+        checkCarFile(file, content);
+        files.emplace_back(file, content);
+    }
+
+    Visitor visitor{.folder = folder, .packs = {}};
+    std::filesystem::remove_all(folder);
+    std::filesystem::create_directories(folder);
+    for (const auto& [file, content] : files) {
+        if (isKind(file, "", ".bin")) {
+            visitor.packs.push_back({file, {content.begin(), content.end()}});
+            continue;
+        }
         std::filesystem::create_directories((folder / file).parent_path());
         std::ofstream out(folder / file, std::ios::binary);
         if (!out.write(content.data(), static_cast<std::streamsize>(content.size())))
             throw std::runtime_error("cannot write " + (folder / file).string());
     }
+    return visitor;
 }
 
 } // namespace addon

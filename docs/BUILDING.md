@@ -22,7 +22,7 @@ programs load its code and call the functions that the plugin uses; nothing in t
 
 | | |
 | --- | --- |
-| `src` | the plugin: `AddOns` brings cars into the game, `Lan` and `Exchange` carry them over the network, `lua/addon_cars.lua` puts them into the menus |
+| `src` | the plugin: `AddOns` brings cars into the game, `lua/addon_cars.lua` puts them into the menus, `Lan` and `Exchange` let the players of a LAN race see each other's, and `CarFiles` and `DataPack` check what comes from another PC |
 | `scripts` | what goes into the game's `scripts` folder besides the plugin |
 | `tools` | the programs the author makes the files of a car with |
 | `tests` | the test programs |

@@ -14,7 +14,7 @@ In the folder of a car:
 
 Files that car.json can name, next to it or with a full path: "model", a 3D model of Blur (.model);
 "wheels", the same for its wheels; "picture", the car for the menus, and "badge", the maker's logo (.png).
-With "share": false, other players in a local network don't get the car from you.
+With "share": false, other players in a local network see the car of the game that this one was made from.
 
 [game folder] is the one with Blur.exe. The files of the game are only read.
 """
@@ -37,9 +37,9 @@ SOUND, SOUND_WIRING, SOUND_GRAPH = "AudioEntityProxy", "AudioEntityDef", "AudioO
 
 ADDON_INI = """\
 ; What BlurAddOns has to know about this car when you play with others in a local network.
-; They see this car of the game when they don't have yours.
+; They see this car of the game when they don't have the plugin.
 StandIn={stand_in}
-; 1: whoever has the plugin gets your car from you while you play together.
+; 1: whoever has the plugin sees, feels and hears your car while you play together. 0: he sees the one above, too.
 Share={share}
 """
 

@@ -1,5 +1,5 @@
 #pragma once
-// An add-on on its way to another PC: the files that a car needs to be seen and heard, as one block of bytes.
+// A car on its way to another PC, as one block of bytes: the files that it takes to see, feel and hear it (CarFiles.hpp).
 
 #include "Source.hpp"
 
@@ -12,7 +12,7 @@
 
 namespace addon {
 
-/// SHA-256. The same add-on has the same one on every PC, and nothing else has it.
+/// SHA-256. The same car has the same one on every PC, and nothing else has it.
 using Hash = std::array<std::uint8_t, 32>;
 
 Hash hashOf(std::span<const char> data);
@@ -20,11 +20,23 @@ Hash hashOf(std::span<const char> data);
 /// The first digits of it, for names of folders.
 std::string shortText(const Hash& hash);
 
-/// Its data packs, 3D models, sounds and texts. The pictures for the menus stay here. Throws when it can't be read.
+/// Throws std::runtime_error when it can't be read, or when another PC wouldn't take it.
 std::vector<char> makePackage(Source& source);
 
-/// Writes the files of a package into a folder, in the place of an older one. Nothing in a package can lead to another
-/// place on the disk, and nothing but the kinds of files above is taken. Throws std::runtime_error otherwise.
-void unpackPackage(std::span<const char> package, const std::filesystem::path& folder);
+/// A file with data that the game reads from memory.
+struct DataPack {
+    std::string file;
+    std::vector<char> bytes;
+};
+
+/// The car of another player: here to be seen, not to stay.
+struct Visitor {
+    std::filesystem::path folder; ///< its 3D models and sounds, which the game reads from files
+    std::vector<DataPack> packs;  ///< what the game has to know about it. This is nowhere on the disk
+};
+
+/// Writes models and sounds into a folder, in the place of older ones. Every file is checked first (checkCarFile). Throws
+/// std::runtime_error when there is anything in the package that isn't a part of a car.
+Visitor unpackPackage(std::span<const char> package, const std::filesystem::path& folder);
 
 } // namespace addon

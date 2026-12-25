@@ -3,9 +3,8 @@
 New cars for Blur (2010, PC), next to the game's own. No file of the game is changed.
 
 Each car has its own 3D model, name, maker's logo, picture, handling, colours, rims and engine sound. You find it in the
-garage and wherever you choose a car before a race, in its class and unlocked from the start. In a race over the local
-network, others who have this plugin get your car from you while you meet; everybody else sees one of the game's cars in its
-place.
+garage and wherever you choose a car before a race, in its class and unlocked from the start. It works in races over your
+local network, too.
 
 ## Install
 
@@ -33,33 +32,14 @@ To take the plugin out again, delete `BlurAddOns.asi` and `BlurAddOns.ini` in `[
 ## Cars
 
 A car is a folder or a single `.pak` file. Put it into `[game folder]\addons` and start the game. To take it out, delete it; to
-switch it off, put a `_` in front of its name. There are no cars in the zip.
+switch it off, put a `_` in front of its name. There are no cars in the zip. Take them only from people you trust, like
+everything you download.
 
 Where the game draws its own cars as blue silhouettes, each of yours shows its picture. There is room for the pictures of
 about 170 cars.
 
 An add-on car can drive in every event, also where the event doesn't allow its class; `AnyEvent=0` in
 `[game folder]\scripts\BlurAddOns.ini` changes that.
-
-**Take cars only from people you trust**, just like other files you download.
-
-## Playing over the local network
-
-Nothing has to be prepared. When you meet for a race and somebody has chosen an add-on car:
-
-- **The others have this plugin:** the car travels to them while you wait for the race, and they see and hear the real one.
-  It is kept in `[game folder]\addons\_received`, so the next time it is there at once. They can't drive it themselves; for
-  that they need the car in their own `addons`.
-- **They don't have it:** they see a car of the game in its place. The same happens when the race begins before the car has
-  arrived.
-
-`Share=0` in the file `addon.ini` of a car keeps it to yourself. For all cars, `[game folder]\scripts\BlurAddOns.ini` has
-`Send`, `Receive`, the largest size (`MaxSize`, 100 MB) and the UDP port (`Port`, 20105, the same on every PC). If Windows
-asks whether Blur may use the network, allow private networks.
-
-The game reads cars with code from 2010 that was never meant for files from strangers. The plugin checks the names, sizes
-and contents of what arrives before it writes anything, and writes nowhere but into `addons\_received`. `Receive=0` switches
-it off altogether. Online, outside your own network, the plugin does nothing.
 
 ## If something is wrong
 
@@ -78,8 +58,8 @@ In the running game, on 24 December 2026, single player: a new car chosen in the
 and picture, and driven in a race with its own handling and engine sound. (That was the same code as a part of
 BlurScriptHook 0.7.)
 
-Not tried in the running game yet, but with the game's own code outside it: the network, the choice of cars in split screen,
-and 100 add-ons with pictures at once. If you try one of these, please
+Not tried in the running game yet, but with the game's own code outside it: races over the local network, the choice of
+cars in split screen, and 100 add-ons with pictures at once. If you try one of these, please
 [say how it went](https://github.com/C6G3/BlurAddOns/issues).
 
 ## Thanks

@@ -14,6 +14,7 @@
 #include "GameUi.hpp"
 
 #include "AddOns.hpp"
+#include "CarFiles.hpp"
 #include "Hook.hpp"
 #include "Log.hpp"
 #include "Package.hpp"
@@ -23,7 +24,9 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <exception>
 #include <filesystem>
 #include <format>
@@ -76,15 +79,49 @@ std::string ask(void* ui, const std::string& code)
     return answer;
 }
 
-/// Packs every add-on, lets it arrive in another folder, and brings it into the running game.
-void loadLate(const std::filesystem::path& addOns, const std::filesystem::path& received)
+/// Changes the data of a car like somebody who wants to reach something else with it.
+void tryHarm(const addon::DataPack& pack)
+{
+    const auto number = [&](std::size_t place) {
+        std::uint32_t value = 0;
+        std::memcpy(&value, pack.bytes.data() + place, sizeof(value));
+        return value;
+    };
+    const auto refuses = [&](std::size_t place, auto value) {
+        std::vector<char> changed = pack.bytes;
+        std::memcpy(changed.data() + place, &value, sizeof(value));
+        try {
+            addon::checkCarFile(pack.file, changed);
+            return false;
+        } catch (const std::exception&) {
+            return true;
+        }
+    };
+    const auto section = [&](std::size_t which) { return std::size_t{number(8 + 8 * which)}; }; // 26Viewer, docs/formats/blur.md
+    std::size_t record = section(4);
+    while (number(record) == 0 || (number(record + 4) >> 16) == 0xFFFF) // to the first one that is in this pack
+        record += 8;
+    const std::size_t objects = section(7), texts = objects + number(section(5) + 8);
+    check(refuses(section(0) + 2, std::uint16_t{0xFFFF}) && refuses(section(2) + 4, std::uint16_t{0x4000}), std::format("{} is refused when it describes its data in another way", pack.file));
+    check(refuses(record + 4, std::uint16_t{5}), "  or brings something else than a car");
+    check(refuses(record + 6, std::uint16_t{0x7000}) && refuses(section(5) + 8, 0x7FFFFFF0u) && refuses(section(6) + 2, std::uint16_t{0xFFF0}), "  or leads out of itself");
+    const auto backslash = static_cast<std::uint8_t>((0xCC - '\\') ^ 0xB3); // the first letter of the first text, scrambled
+    check(number(section(5) + 12) == 0 || refuses(texts, backslash), "  or names a file somewhere else");
+}
+
+/// Lets every add-on come as the car of another player, and brings it into the running game.
+void loadLate(const std::filesystem::path& addOns, const std::filesystem::path& cache)
 {
     for (const std::filesystem::path& place : addon::addOnsIn(addOns)) {
         addon::Source source(place);
         const std::vector<char> package = addon::makePackage(source);
-        const std::filesystem::path folder = received / (place.stem().string() + "-" + addon::shortText(addon::hashOf(package)));
-        addon::unpackPackage(package, folder);
-        check(addon::loadReceived(folder), std::format("{} arrives while the game runs ({:.1f} MB)", place.filename().string(), static_cast<double>(package.size()) / 1048576));
+        addon::Visitor visitor = addon::unpackPackage(package, cache / (place.stem().string() + "-" + addon::shortText(addon::hashOf(package))));
+        std::size_t onDisk = 0;
+        for (const auto& entry : std::filesystem::recursive_directory_iterator(visitor.folder))
+            onDisk += entry.path().extension() == ".bin" ? 1 : 0;
+        check(onDisk == 0 && !visitor.packs.empty(), std::format("{} data packs stay in memory", visitor.packs.size()));
+        std::ranges::for_each(visitor.packs, tryHarm);
+        check(addon::loadVisitor(std::move(visitor)), std::format("{} arrives while the game runs ({:.1f} MB)", place.filename().string(), static_cast<double>(package.size()) / 1048576));
     }
 }
 
@@ -104,7 +141,7 @@ void run(const std::filesystem::path& folder, const std::filesystem::path& addOn
     int first = 0, last = before;
     if (late) {
         first = rig::soundCount();
-        loadLate(addOns, folder / "received");
+        loadLate(addOns, folder / "cache");
         last = rig::soundCount();
     } else {
         rig::startPictures();

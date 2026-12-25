@@ -27,6 +27,9 @@ def main():
     for folder in ("addons", "scripts/addons"):  # two packs that show whether the folders are found
         (rig / folder).mkdir(parents=True)
         (rig / folder / "test.bin").write_text("not a pack")
+    for folder in ("addons/_cache/car-12345678/audio", "addons/_received/car-12345678"):  # from the last time
+        (rig / folder).mkdir(parents=True)
+        (rig / folder / "test.baf").write_text("something")
     shutil.copy(PROJECT / "build/tests/Release/blur_plugin.exe", rig)
     shutil.copy(PROJECT / "dist/dinput8.dll", rig)
     for file in filter(None, (PROJECT / "dist/scripts/BlurAddOns.asi", given.beside)):

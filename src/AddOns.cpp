@@ -399,15 +399,15 @@ std::vector<std::string> foldersOf(const std::vector<std::string>& files)
     return folders;
 }
 
-/// Brings an add-on into the game. Throws when nothing of it can be used; smaller problems only go to the log.
-void load(const std::filesystem::path& place, bool received)
+/// Brings an add-on into the game. `packs` are the data packs of a car from another player, which has none among its files.
+/// Throws when nothing of it can be used; smaller problems only go to the log.
+void load(const std::filesystem::path& place, std::vector<DataPack> packs, bool received)
 {
     AddOn addOn{.name = place.filename().string(), .place = place, .received = received};
     Database& database = addon::database();
     Source source(place);
 
     // All of it or nothing: with the same car there twice, one would get the 3D model of the other.
-    std::vector<std::pair<std::string, std::vector<char>>> packs;
     for (const std::string& file : source.files()) {
         if (received && gameHas(file))
             throw std::runtime_error(file + " would take the place of a file that is there already");
@@ -415,11 +415,11 @@ void load(const std::filesystem::path& place, bool received)
             const std::vector<char> text = source.read(file);
             addOn.standIn = iniValue({text.data(), text.size()}, "StandIn");
             addOn.shared = iniValue({text.data(), text.size()}, "Share") != "0";
-        } else if (isKind(file, "", ".bin")) {
-            packs.emplace_back(file, source.read(file));
-            checkOnlyAdds(packs.back().second, database);
-        }
+        } else if (isKind(file, "", ".bin"))
+            packs.push_back({file, source.read(file)});
     }
+    for (const DataPack& pack : packs)
+        checkOnlyAdds(pack.bytes, database);
 
     const std::vector<std::string> folders = foldersOf(source.files());
     void* reader = source.isArchive() ? openArchive(place) : memoryAt<void*>(blur::address::kDisk);
@@ -483,12 +483,12 @@ std::vector<std::filesystem::path> addOnsIn(const std::filesystem::path& folder)
 void loadAddOns(const std::filesystem::path& folder)
 {
     for (const std::filesystem::path& place : addOnsIn(folder))
-        attempt(place.filename().string(), [&] { load(place, false); });
+        attempt(place.filename().string(), [&] { load(place, {}, false); });
 }
 
-bool loadReceived(const std::filesystem::path& place)
+bool loadVisitor(Visitor visitor)
 {
-    return attempt(place.filename().string(), [&] { load(place, true); }) && !g_addOns.back().cars.empty();
+    return attempt(visitor.folder.filename().string(), [&] { load(visitor.folder, std::move(visitor.packs), true); }) && !g_addOns.back().cars.empty();
 }
 
 bool hookSounds() { return hook(blur::address::kReadBankLists, &onReadBankLists, g_readBankLists); }

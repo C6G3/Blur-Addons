@@ -15,7 +15,7 @@ Settings loadSettings(const std::filesystem::path& pluginFile)
     settings.addOns = {std::filesystem::path(game).parent_path() / "addons"};
     if (const std::filesystem::path beside = pluginFile.parent_path() / "addons"; beside != settings.addOns.front())
         settings.addOns.push_back(beside);
-    settings.received = settings.addOns.front() / "_received";
+    settings.cache = settings.addOns.front() / "_cache";
 
     const std::wstring ini = std::filesystem::path(pluginFile).replace_extension(L".ini").wstring();
     const auto number = [&ini](const wchar_t* section, const wchar_t* key, int fallback, int least, int most) {

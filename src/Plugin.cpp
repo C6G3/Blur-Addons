@@ -35,6 +35,14 @@ void warnOfOldScriptHook()
                        "Please update it: https://github.com/C6G3/BlurScriptHook/releases");
 }
 
+/// The cars of other players only stay until the next start. Until 0.9 there was a folder that kept them.
+void emptyCache()
+{
+    std::error_code ignored;
+    std::filesystem::remove_all(g_settings.cache, ignored);
+    std::filesystem::remove_all(g_settings.cache.parent_path() / "_received", ignored);
+}
+
 int __fastcall onLoadDataFiles(void* files, void* unused)
 {
     const int result = g_loadDataFiles(files, unused);
@@ -71,6 +79,7 @@ void start()
     if (!addon::isKnownGame())
         return;
     g_settings = addon::loadSettings(plugin);
+    emptyCache();
     g_menus = new addon::Menus(builtInText(ID_ADDON_CARS), g_settings.anyEvent); // never deleted: the game calls into it until the very end
 
     // The last one is what brings the cars, so it only comes when everything they need is there.
