@@ -54,11 +54,11 @@ and what is wrong with the others.
 
 ## What is tested
 
-In the running game, on 24 December 2026, single player: a new car chosen in the garage, with its model, name, maker's logo
-and picture, and driven in a race with its own handling and engine sound. (That was the same code as a part of
-BlurScriptHook 0.7.)
+In the running game, in December 2026: a new car chosen in the garage, with its model, name, maker's logo and picture, and
+driven in races with its own handling and engine sound; the same car chosen in the lobby of a race over the local network and
+driven from the start to the results, with one player.
 
-Not tried in the running game yet, but with the game's own code outside it: races over the local network, the choice of
+Not tried in the running game yet, but with the game's own code outside it: such a race with several players, the choice of
 cars in split screen, and 100 add-ons with pictures at once. If you try one of these, please
 [say how it went](https://github.com/C6G3/BlurAddOns/issues).
 
