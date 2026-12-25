@@ -1,7 +1,7 @@
 """Gives an add-on car the sound of a real engine, made from recordings of it. make_car.py does that for every
 car that has a sound.json. To hear beforehand what it will be like, a run up and down through the revs:
 
-    python tools/make_sound.py addons/chiron build/chiron.wav
+    python tools/make_sound.py "[game folder]" addons/chiron build/chiron.wav
 
 The game has no recording that follows the revs. It plays short loops, each recorded at steady revs, faster or
 slower, and fades from one to the next. This cuts such loops out of a recording in which the revs go up: it
@@ -436,10 +436,10 @@ def listen(graphs, banks):
 
 
 def main():
-    if len(sys.argv) != 3:
+    if len(sys.argv) != 4:
         sys.exit(__doc__)
-    folder, target = Path(sys.argv[1]), Path(sys.argv[2])
-    archive, name, files = Archive(Path("F:/Games/BLUR/cache/root.pak")), folder.resolve().name, {}
+    game, folder, target = map(Path, sys.argv[1:])
+    archive, name, files = Archive(game / "cache" / "root.pak"), folder.resolve().name, {}
     if (folder / "sound.json").exists():  # otherwise it is a sound of the game, to compare
         files = Maker(json.loads((folder / "sound.json").read_text(encoding="utf-8")), folder, archive).make(name)
 

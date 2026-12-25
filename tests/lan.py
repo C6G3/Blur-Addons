@@ -1,7 +1,7 @@
 """Tries a LAN session with an add-on car: two programs with the game's own code play two PCs. One has your add-ons, the
 other one none.
 
-    python tests/lan.py "F:/Games/BLUR"
+    python tests/lan.py "[game folder]"
 
 Build the project first (build.ps1). Nothing in the folder of the game changes.
 """

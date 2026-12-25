@@ -10,6 +10,7 @@ add_library(addons STATIC
     Menus.cpp
     Package.cpp
     PakFile.cpp
+    Pictures.cpp
     Settings.cpp
     Source.cpp
     Text.cpp)

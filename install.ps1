@@ -1,13 +1,13 @@
 # Copies the plugin into your Blur folder, or takes it out again.
 #
-#   .\install.ps1                          into F:\Games\BLUR
-#   .\install.ps1 -Game "D:\Games\Blur"    into another folder
-#   .\install.ps1 -Remove                  takes it out; the folder with your cars stays
+#   .\install.ps1 -Game "[game folder]"             the folder where Blur.exe is
+#   .\install.ps1 -Game "[game folder]" -Remove     takes it out; the folder with your cars stays
 #
-# Only the folders "scripts" and "addons" (for the cars) next to Blur.exe are touched. Your settings stay as they are.
+# Next to Blur.exe, only the folders "scripts" and "addons" (for the cars) are touched, and dinput8.dll when there is none
+# that works. Your settings stay as they are.
 
 param(
-    [string]$Game = "F:\Games\BLUR",
+    [Parameter(Mandatory)][string]$Game,
     [switch]$Remove
 )
 $ErrorActionPreference = "Stop"
@@ -49,13 +49,6 @@ $source = Join-Path $PSScriptRoot "dist\scripts"
 if (-not (Test-Path (Join-Path $source "BlurAddOns.asi"))) {
     Stop-With "There is nothing to install yet. Run .\build.ps1 first."
 }
-$loader = Join-Path $Game "dinput8.dll"
-if (-not (Test-Path $loader)) {
-    Stop-With "Blur needs an ASI loader to load plugins. Take dinput8.dll out of Ultimate-ASI-Loader.zip (not the _x64 one) from https://github.com/ThirteenAG/Ultimate-ASI-Loader/releases and put it next to Blur.exe."
-}
-if ((Get-Bits $loader) -ne 32) {
-    Stop-With "$loader is 64-bit, but Blur is a 32-bit game. Get the Win32 one."
-}
 $console = Join-Path $scripts "BlurScriptHook.asi"
 if ((Test-Path $console) -and [version](Get-Item $console).VersionInfo.FileVersionRaw -lt [version]"0.8") {
     Stop-With "$console is older than 0.8 and brings new cars in itself; both together don't work. Update it first: https://github.com/C6G3/BlurScriptHook/releases"
@@ -64,6 +57,15 @@ if ((Test-Path $console) -and [version](Get-Item $console).VersionInfo.FileVersi
 New-Item $scripts, $cars -ItemType Directory -Force | Out-Null
 Copy-Item (Join-Path $source "BlurAddOns.asi") $scripts -Force
 Write-Host "copied   $(Join-Path $scripts 'BlurAddOns.asi')"
+
+$loader = Join-Path $Game "dinput8.dll" # what loads plugins into the game. A 64-bit one can't
+if ((Test-Path $loader) -and (Get-Bits $loader) -eq 32) {
+    Write-Host "kept     $loader"
+}
+else {
+    Copy-Item (Join-Path $PSScriptRoot "dist\dinput8.dll") $loader -Force
+    Write-Host "copied   $loader"
+}
 
 $settings = Join-Path $scripts "BlurAddOns.ini"
 if (Test-Path $settings) {

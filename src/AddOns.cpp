@@ -3,6 +3,7 @@
 #include "Guard.hpp"
 #include "Hook.hpp"
 #include "Log.hpp"
+#include "Pictures.hpp"
 #include "Source.hpp"
 #include "Text.hpp"
 #include "game/Addresses.hpp"
@@ -210,7 +211,7 @@ bool attempt(const std::string& addOn, Action action)
 // Files the game has to be told about ------------------------------------------------------------
 
 /// The game tells 8 files with pictures apart. It has 3 of its own at the same time.
-constexpr int kMostPictures = 5;
+constexpr int kMostPictureFiles = 5;
 /// The game counts its own tables of texts from 0.
 constexpr int kFirstTextTable = 1000;
 
@@ -219,35 +220,87 @@ struct ListedFile {
     GamePath path;
 };
 std::vector<ListedFile> g_bankLists;
-std::vector<ListedFile> g_pictures; ///< not in the menus yet
+std::vector<PictureFile> g_pictures;     ///< those of all add-ons, not in the menus yet
+std::vector<ListedFile> g_picturesApart; ///< the same as the add-ons bring them, in a file each
+std::filesystem::path g_picturesFolder;  ///< where one of these add-ons is
 std::vector<ListedFile> g_texts;
 int g_textsLength = 0; ///< of the game's list, after the add-ons' texts were added
 
-/// The game finds a file by its name, but it only looks for its own pictures, texts and lists of sound banks.
-/// So those of an add-on have to be put on its lists: ui\data\*.bpr, loc\*.loc and audio\*.wbl.
-void rememberFile(const std::string& addOn, std::filesystem::path file)
+/// Puts the pictures of an add-on to those of the others.
+void rememberPictures(std::span<const char> file)
 {
-    if (isKind(file, "audio", ".wbl"))
-        g_bankLists.push_back({addOn, GamePath(file.string())});
-    else if (isKind(file, "loc", ".loc")) {
-        g_texts.push_back({addOn, GamePath(file.string())});
-        g_textsLength = 0;
-    } else if (isKind(file, "ui\\data", ".bpr") && compareNoCase(file.filename().string().substr(0, 3), "ui_") != 0) // the game looks for its ui_common itself
-        g_pictures.push_back({addOn, GamePath(file.replace_extension().string())});
+    if (!g_pictures.empty() && g_pictures.back().add(file))
+        return;
+    PictureFile next;
+    if (g_pictures.size() == kMostPictureFiles || !next.add(file))
+        throw std::runtime_error("its pictures are missing, there is no room for more");
+    g_pictures.push_back(std::move(next));
 }
 
-void addPictures(const ListedFile& file)
+/// The game finds a file by its name, but it only looks for its own pictures, texts and lists of sound banks.
+/// So those of an add-on have to be put on its lists: ui\data\*.bpr, loc\*.loc and audio\*.wbl.
+void rememberFile(const AddOn& addOn, Source& source, std::filesystem::path file)
+{
+    if (isKind(file, "audio", ".wbl"))
+        g_bankLists.push_back({addOn.name, GamePath(file.string())});
+    else if (isKind(file, "loc", ".loc")) {
+        g_texts.push_back({addOn.name, GamePath(file.string())});
+        g_textsLength = 0;
+    } else if (isKind(file, "ui\\data", ".bpr") && compareNoCase(file.filename().string().substr(0, 3), "ui_") != 0) { // the game looks for its ui_common itself
+        rememberPictures(source.read(file.string()));
+        g_picturesApart.push_back({addOn.name, GamePath(file.replace_extension().string())});
+        g_picturesFolder = addOn.place.parent_path();
+    }
+}
+
+/// `file` is a file with pictures, without its ending .bpr.
+void addPictures(const GamePath& file)
 {
     static int count = 0;
-    if (count == kMostPictures)
-        throw std::runtime_error(std::format("its pictures are missing, the game has only room for those of {} add-ons", kMostPictures));
+    if (count == kMostPictureFiles)
+        throw std::runtime_error(std::format("its pictures are missing, the game has only room for {} files with pictures", kMostPictureFiles));
     signed char place = -1;
-    callGame("reading its pictures", [&] {
-        place = reinterpret_cast<signed char(__thiscall*)(std::uintptr_t, const GamePath*)>(blur::address::kAddPictures)(blur::address::kPictures, &file.path);
+    callGame("reading pictures", [&] {
+        place = reinterpret_cast<signed char(__thiscall*)(std::uintptr_t, const GamePath*)>(blur::address::kAddPictures)(blur::address::kPictures, &file);
     });
     if (place < 0)
         throw std::runtime_error("the game can't read its pictures");
     ++count;
+}
+
+/// A file that is only there until the end of a block.
+struct PassingFile {
+    std::filesystem::path path;
+
+    ~PassingFile()
+    {
+        std::error_code ignored;
+        std::filesystem::remove(path, ignored);
+    }
+};
+
+/// The game reads pictures only from files. So the ones with those of all add-ons are in the folder of the add-ons for
+/// as long as that takes.
+void addAllPictures()
+{
+    constexpr const char* kFolder = "addon_pictures"; // the game's name for that folder
+    const std::vector<PictureFile> together = std::exchange(g_pictures, {});
+    try {
+        addFolder(kFolder, memoryAt<void*>(blur::address::kDisk), GamePath(g_picturesFolder.string() + "\\"), "pictures of add-ons");
+        std::size_t count = 0;
+        for (std::size_t i = 0; i < together.size(); ++i) {
+            const std::string name = std::format("_pictures{}", i + 1); // with a _ in front it is no add-on
+            const PassingFile file(g_picturesFolder / (name + ".bpr"));
+            together[i].write(file.path);
+            addPictures(GamePath(std::format("{}\\{}", kFolder, name)));
+            count += together[i].count();
+        }
+        info("The menus have {} pictures of add-ons.", count);
+    } catch (const std::exception& error) {
+        warning("The pictures of the add-ons can't be put together: {}. Without that, only {} add-ons can have some.", error.what(), kMostPictureFiles);
+        for (const ListedFile& apart : g_picturesApart)
+            attempt(apart.addOn, [&] { addPictures(apart.path); });
+    }
 }
 
 void addTexts(const ListedFile& file, int table)
@@ -383,7 +436,7 @@ void load(const std::filesystem::path& place, bool received)
     if (!names.empty())
         info("Add-on {}: its own files in {}.", addOn.name, names);
     for (const std::string& file : source.files())
-        attempt(addOn.name, [&] { rememberFile(addOn.name, file); });
+        attempt(addOn.name, [&] { rememberFile(addOn, source, file); });
 
     const bool hasSounds = std::ranges::any_of(folders, [](const std::string& folder) { return compareNoCase(folder, "audio") == 0; });
     if (hasSounds)
@@ -444,8 +497,7 @@ void updateMenus()
 {
     // Not before the game has added its own: the very first picture on the list is its "no picture".
     if (!g_pictures.empty() && memoryAt<int>(blur::address::kPictures + blur::address::kPicturesLengthOffset) > 0)
-        for (const ListedFile& file : std::exchange(g_pictures, {}))
-            attempt(file.addOn, [&] { addPictures(file); });
+        addAllPictures();
 
     const int& length = memoryAt<int>(blur::address::kTexts + blur::address::kTextsLengthOffset);
     if (!g_texts.empty() && length > 0 && length != g_textsLength) {

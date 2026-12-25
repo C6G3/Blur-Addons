@@ -1,10 +1,10 @@
 """Loads the finished plugin through the ASI loader into the game's code, without starting the game.
 
-    python tests/plugin.py "F:/Games/BLUR"
-    python tests/plugin.py "F:/Games/BLUR" --beside "../BlurScriptHook/dist/scripts/BlurScriptHook.asi"
+    python tests/plugin.py "[game folder]"
+    python tests/plugin.py "[game folder]" --beside "../BlurScriptHook/dist/scripts/BlurScriptHook.asi"
 
-The second one loads another plugin beside it. Makes a folder that looks like the game's, build/rig. Blur.exe is only
-read, dinput8.dll (the ASI loader) is copied.
+The second one loads another plugin beside it. Makes a folder that looks like the game's, build/rig, with what is in dist:
+the plugin and the ASI loader, as in the zip that everybody gets. Blur.exe is only read.
 """
 
 import argparse
@@ -28,10 +28,9 @@ def main():
         (rig / folder).mkdir(parents=True)
         (rig / folder / "test.bin").write_text("not a pack")
     shutil.copy(PROJECT / "build/tests/Release/blur_plugin.exe", rig)
-    shutil.copy(given.game / "dinput8.dll", rig)
-    for file in (PROJECT / "build/src/Release/BlurAddOns.asi", given.game / "scripts/global.ini", given.beside):
-        if file and file.exists():
-            shutil.copy(file, rig / "scripts")
+    shutil.copy(PROJECT / "dist/dinput8.dll", rig)
+    for file in filter(None, (PROJECT / "dist/scripts/BlurAddOns.asi", given.beside)):
+        shutil.copy(file, rig / "scripts")
     for file in (PROJECT / "src/lua/addon_cars.lua", PROJECT / "tests/addon_cars_test.lua"):
         shutil.copy(file, rig)
     return subprocess.run([rig / "blur_plugin.exe", given.game / "Blur.exe"], cwd=rig).returncode

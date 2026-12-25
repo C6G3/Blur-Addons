@@ -1,11 +1,11 @@
 """Tries your add-ons with the game's own code, without starting the game.
 
-    python tests/packs.py "F:/Games/BLUR"
-    python tests/packs.py "F:/Games/BLUR" --packed      as one file each, the way others would get them
+    python tests/packs.py "[game folder]"
+    python tests/packs.py "[game folder]" --packed      as one file each, the way others would get them
 
-Shows whether the game takes every pack, finds every file in the folder "addons" and connects every sound; first as when
-it starts with them, then as when they come from another player in a LAN session. Build the project first (build.ps1).
-Nothing in the folder of the game changes.
+Shows whether the game takes every pack, finds every file in the folder "addons", connects every sound and has every
+picture in its menus; first as when it starts with them, then as when they come from another player in a LAN session.
+Build the project first (build.ps1). Nothing in the folder of the game changes.
 """
 
 import argparse
@@ -31,6 +31,7 @@ GAME_PACKS = [
     r"\gamedata\xt\finalracebook.bin",
 ]
 SOUND_PACKS = [r"\gamedata\xt\audioentities.bin", r"\gamedata\xt\audio.bin"]  # it reads them later
+PICTURES = [rf"\ui\data\{name}.bpr" for name in ("ui_common", "ui_font_eur", "ui_frontend")]  # for its menus
 
 
 def sounds_of(add_ons):
@@ -64,7 +65,7 @@ def prepare(game, sounds, folder):
     lines += [line for name, content in sounds.items() if name.endswith(".wbl") for line in content.decode("latin-1").splitlines()]
     wanted = {r"\audio\datbanklists.wbl"} | {f"\\audio\\{word.lower()}" for line in lines for word in line.split(",") if word.endswith(".baf")}
     wanted |= {name for name in archive.names if name.startswith("\\audio\\dat\\")}
-    files = {path: data[path] for path in SOUND_PACKS} | {name: archive.read(name) for name in wanted - sounds.keys()}
+    files = {path: data[path] for path in SOUND_PACKS} | {name: archive.read(name) for name in [*(wanted - sounds.keys()), *PICTURES]}
     for name, content in files.items():
         target = folder / "files" / name[1:]
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -76,6 +77,14 @@ def prepare(game, sounds, folder):
     (folder / "sounds.txt").write_text("".join(f"{bank}\t{sound}\n" for bank, sound in dict.fromkeys(played)), encoding="latin-1")
 
 
+def try_out(game, folder, add_ons, *more):
+    """Lets the game read add-ons. `folder` comes from prepare(). Returns 0 when everything is fine."""
+    program = PROJECT / "build/tests/Release/blur_packs.exe"
+    if not program.exists():
+        raise SystemExit("Run build.ps1 first.")
+    return subprocess.run([program, game / "Blur.exe", folder, add_ons, *more]).returncode
+
+
 def main():
     options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     options.add_argument("game", type=Path, help="the folder with Blur.exe")
@@ -83,9 +92,6 @@ def main():
     options.add_argument("--packed", action="store_true", help="pack every add-on first (tools/make_pak.py) and try the files")
     given = options.parse_args()
 
-    program = PROJECT / "build/tests/Release/blur_packs.exe"
-    if not program.exists():
-        raise SystemExit("Run build.ps1 first.")
     add_ons = given.addons or given.game / "addons"
     with tempfile.TemporaryDirectory(dir=PROJECT / "build") as folder:
         prepare(given.game, sounds_of(add_ons), Path(folder) / "game")
@@ -97,7 +103,7 @@ def main():
         results = []
         for title, more in (("The game starts with them", []), ("They come from another player", ["late"])):
             print(f"\n==== {title}\n", flush=True)
-            results.append(subprocess.run([program, given.game / "Blur.exe", Path(folder) / "game", add_ons, *more]).returncode)
+            results.append(try_out(given.game, Path(folder) / "game", add_ons, *more))
     return max(results)
 
 

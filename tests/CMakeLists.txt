@@ -1,12 +1,14 @@
-# What goes from PC to PC in a local network, without Blur.
+# These don't need Blur: what goes from PC to PC in a local network, and the files with the pictures of all add-ons.
 add_executable(exchange_test ExchangeMain.cpp)
 target_link_libraries(exchange_test PRIVATE addons)
+add_executable(pictures_test PicturesMain.cpp)
+target_link_libraries(pictures_test PRIVATE addons)
 
 # The others test the plugin against the real code of Blur.exe without starting the game. They need your own Blur.exe;
 # nothing of the game is part of this project.
-add_library(rig STATIC rig/BlurImage.cpp rig/GameData.cpp rig/GameFiles.cpp rig/GameUi.cpp)
+add_library(rig STATIC rig/BlurImage.cpp rig/GameData.cpp rig/GameFiles.cpp rig/GamePictures.cpp rig/GameUi.cpp)
 target_include_directories(rig PUBLIC rig)
-target_link_libraries(rig PUBLIC addons)
+target_link_libraries(rig PUBLIC addons d3d9)
 
 # The game's code only works at 0x00400000, so these programs have to stay out of the way.
 function(add_rig_program name)
@@ -25,7 +27,7 @@ add_rig_program(blur_lan rig/LanMain.cpp)
 add_rig_program(blur_plugin rig/PluginMain.cpp)
 
 # "ctest --preset release" runs all of them, like tests/all.py.
-set(BLUR_FOLDER "F:/Games/BLUR" CACHE PATH "The folder with your Blur.exe, only read")
+set(BLUR_FOLDER "" CACHE PATH "The folder with your Blur.exe, only read")
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_FOUND AND EXISTS "${BLUR_FOLDER}/Blur.exe")
     add_test(NAME all COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/all.py" "${BLUR_FOLDER}")

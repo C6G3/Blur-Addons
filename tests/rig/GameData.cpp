@@ -21,7 +21,8 @@ using blur::memoryAt;
 // More addresses in Blur.exe, that the plugin doesn't use.
 constexpr std::uintptr_t kCreateDatabase = 0x0042E070;   // Game::, room for 15,000 records
 constexpr std::uintptr_t kCreateFileSystem = 0x00CB1610;
-constexpr std::uintptr_t kUseFileSystem = 0x004FDA40;    // (file system): for everything that reads files
+constexpr std::uintptr_t kUseFileSystem = 0x004FDA40;    // (file system): for everything that reads files...
+constexpr std::uintptr_t kPicturesFiles = 0x011449C0;    // ...but the pictures of the menus have it from here
 constexpr std::uintptr_t kReadFile = 0x00402F50;         // File::, (to, size)
 constexpr std::uintptr_t kCreateBanks = 0x0054BC90;      // the object that loads sound banks
 constexpr std::uintptr_t kDefinitions = 0x0111DA20;      // what the game has made of the wirings of all sounds
@@ -139,6 +140,7 @@ void startGame(const std::filesystem::path& folder)
     std::printf("database with room for %u records\n", g_database->room);
     g_files = reinterpret_cast<void*(__cdecl*)()>(kCreateFileSystem)();
     reinterpret_cast<void(__cdecl*)(void*)>(kUseFileSystem)(g_files);
+    memoryAt<void*>(kPicturesFiles) = g_files;
     readFilesFromMemory(memoryAt<void*>(blur::address::kDisk));
     for (const auto& entry : std::filesystem::directory_iterator(folder / "files"))
         addPlace("/" + entry.path().filename().string() + "/", entry.path());

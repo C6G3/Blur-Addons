@@ -1,8 +1,8 @@
 """Makes add-on cars. The source of a car is a folder with readable files; what is made from it goes into the game.
 
-    python tools/make_car.py list                                         the game's cars, colours and sounds
-    python tools/make_car.py new addons/chiron --from Koenigsegg_CCXR_Stock    starts a car, with all values of that one
-    python tools/make_car.py build addons/chiron                          puts it into <game>/addons/chiron
+    make_car.py --game "[game folder]" list                       the game's cars, colours and sounds
+    make_car.py --game "[game folder]" new addons/chiron --from Koenigsegg_CCXR_Stock    starts a car, with all values of that one
+    make_car.py --game "[game folder]" build addons/chiron        puts it into [game folder]/addons/chiron
 
 In the folder of a car:
 
@@ -16,7 +16,7 @@ Files that car.json can name, next to it or with a full path: "model", a 3D mode
 "wheels", the same for its wheels; "picture", the car for the menus, and "badge", the maker's logo (.png).
 With "share": false, other players in a local network don't get the car from you.
 
-The game is expected in F:/Games/BLUR; --game gives another folder. Its files are only read.
+[game folder] is the one with Blur.exe. The files of the game are only read.
 """
 
 import argparse
@@ -277,7 +277,7 @@ def build_car(given):
 
 def main():
     options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    options.add_argument("--game", type=Path, default=Path("F:/Games/BLUR"), help="the folder with Blur.exe")
+    options.add_argument("--game", type=Path, required=True, help="the folder with Blur.exe")
     commands = options.add_subparsers(required=True, metavar="list | new | build")
     commands.add_parser("list").set_defaults(run=show_list)
     new = commands.add_parser("new")

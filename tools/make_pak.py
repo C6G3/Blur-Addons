@@ -1,7 +1,7 @@
 """Makes one file out of an add-on, to give it to others: all they do is put it into the folder "addons".
 
-    python tools/make_pak.py F:/Games/BLUR/addons/chiron                  makes F:/Games/BLUR/addons/chiron.pak
-    python tools/make_pak.py F:/Games/BLUR/addons/chiron D:/chiron.pak    puts it somewhere else
+    python tools/make_pak.py "[game folder]/addons/chiron"                  makes [game folder]/addons/chiron.pak
+    python tools/make_pak.py "[game folder]/addons/chiron" chiron.pak       puts it somewhere else
 
 Everything in the folder goes in, except what is switched off with a _ in front of its name. When the game finds the
 folder and the .pak, it takes the folder: you keep changing the loose files, and pack them again when you are done.
@@ -99,7 +99,7 @@ def read_add_on(folder):
     """What goes into the archive, as make_archive wants it."""
     if (folder / "car.json").exists():
         raise SystemExit(f"{folder} is the source of a car. Build it first: python tools/make_car.py build {folder}\n"
-                         "Then pack the folder that makes, for example F:/Games/BLUR/addons/chiron.")
+                         f"Then pack the folder that makes: [game folder]/addons/{folder.name}")
     files = {}
     for path in sorted(folder.rglob("*")):
         inside = path.relative_to(folder)

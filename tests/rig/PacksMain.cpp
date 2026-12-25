@@ -1,7 +1,8 @@
 // blur_packs: tries add-ons with the game's own code, without starting the game.
 //
 // Does what the game does when it starts, brings in the add-ons the way the plugin does, and then asks the game for the
-// new cars, for the files of the add-ons, and for their sounds. tests/packs.py prepares everything and starts it.
+// new cars, for the files of the add-ons, for their sounds and for their pictures. tests/packs.py prepares everything and
+// starts it.
 //
 //   blur_packs <Blur.exe> <folder from packs.py> <folder with add-ons> [late]
 //
@@ -9,6 +10,7 @@
 
 #include "BlurImage.hpp"
 #include "GameData.hpp"
+#include "GamePictures.hpp"
 #include "GameUi.hpp"
 
 #include "AddOns.hpp"
@@ -104,6 +106,9 @@ void run(const std::filesystem::path& folder, const std::filesystem::path& addOn
         first = rig::soundCount();
         loadLate(addOns, folder / "received");
         last = rig::soundCount();
+    } else {
+        rig::startPictures();
+        addon::updateMenus();
     }
 
     std::printf("\n");
@@ -122,6 +127,10 @@ void run(const std::filesystem::path& folder, const std::filesystem::path& addOn
             checkFiles(addOn.place);
         else if (addOn.place.extension() == ".pak")
             checkArchive(addOn.place);
+        if (addon::Source source(addOn.place); !late) // the cars of others come without pictures
+            for (std::filesystem::path file : source.files())
+                if (addon::isKind(file, "ui\\data", ".bpr"))
+                    rig::checkPictures(file.replace_extension().string());
     }
     std::printf("\n%d sounds of cars and so on, %d of them from add-ons\n", rig::soundCount(), last - first);
     for (int i = first; i < last; ++i)

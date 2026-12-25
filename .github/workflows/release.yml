@@ -31,9 +31,11 @@ jobs:
       - name: Build
         run: .\build.ps1
 
-      - name: Test the way of a car from PC to PC
+      - name: Test what doesn't need the game
         run: |
           New-Item test -ItemType Directory | Out-Null
+          .\build\tests\Release\pictures_test.exe test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           .\build\tests\Release\exchange_test.exe test
           exit $LASTEXITCODE
 
@@ -44,7 +46,8 @@ jobs:
           Copy-Item docs\addons.txt "dist\addons\Put cars in here.txt"
           Copy-Item README.md dist\addons\README.md
           Copy-Item LICENSE dist\addons\LICENSE.txt
-          Compress-Archive -Path dist\scripts, dist\addons -DestinationPath $zip
+          Copy-Item third_party\ultimate-asi-loader\LICENSE.txt "dist\addons\LICENSE of dinput8.dll.txt"
+          Compress-Archive -Path dist\* -DestinationPath $zip
           "ZIP=$zip" | Add-Content $env:GITHUB_ENV
 
       - uses: actions/upload-artifact@v4
