@@ -110,9 +110,11 @@ hook(game.SinglePlayer, "VehicleInfo", function(original, ...)
 end)
 
 -- The garage of a LAN game. Which class a race allows is the business of the menu that asks.
+local open_garage -- the table that the menu got last; it writes more into it
 hook(game.Multiplayer, "GetGarage", function(original, ...)
     local garage = original(...)
     if type(garage) == "table" then -- otherwise no player is there yet
+        open_garage = garage
         for _, car in ipairs(host.addon_cars()) do
             garage.cars[car.id] = garage.cars[car.id] or {}
             garage.rank[car.id] = garage.rank[car.id] or 1
@@ -120,6 +122,34 @@ hook(game.Multiplayer, "GetGarage", function(original, ...)
         end
     end
     return garage
+end)
+
+-- That garage also shows what can be won with a car, and takes it for granted that this list has every one of them: at a
+-- car without an entry its script stopped with an error, and nothing was drawn any more. The game only counts the wins
+-- of its own cars. So with an add-on car there is nothing to win, and all paints are free from the start.
+local no_text
+no_text = setmetatable({}, {
+    -- The garage makes the name of a text with it, "MPL_CAR_CHALLENGE<car>_<type>_NAME", from right to left. For that
+    -- text the game would look for the wins of a car that it doesn't know, so in the end it becomes an empty one.
+    __concat = function(left)
+        return left == "MPL_CAR_CHALLENGE" and game.UIText.CMN_NOWT or no_text
+    end,
+})
+
+hook(game.Multiplayer, "GetCarChallenges", function(original, ...)
+    local list = original(...)
+    if type(list) == "table" and open_garage and open_garage.challenges then -- other menus only want the game's own cars
+        for _, car in ipairs(host.addon_cars()) do
+            if not open_garage.challenges[car.id] then
+                list[#list + 1] = {
+                    id = car.id,
+                    repeat_offender = { type = no_text, tier = 1, tiers = 1, progress = 0, complete = false },
+                    winner = { type = no_text, tier = 1, tiers = 1, progress = 1, complete = true },
+                }
+            end
+        end
+    end
+    return list
 end)
 
 -- The choice of cars in split screen.

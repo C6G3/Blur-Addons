@@ -115,6 +115,10 @@ inline constexpr std::uintptr_t kFillGrid = 0x00BF9D60;
 inline constexpr std::uintptr_t kRaceData = 0x0042B6E0;
 inline constexpr std::uintptr_t kRaceDataOffset = 0xC80;
 
+/// Counts a race with others towards a challenge of the car ("win with it"): the player's progress in ECX, the number of
+/// the car, which challenge, how much. For a car that isn't one of the game's own it reads from an address near 0.
+inline constexpr std::uintptr_t kCountForCar = 0x00BBB960;
+
 } // namespace blur::address
 
 namespace blur {

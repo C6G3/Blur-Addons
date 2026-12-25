@@ -62,8 +62,11 @@ void run()
     check(ask(ui, "return type(addon_cars) .. #addon_cars()") == "function0", "scripts can ask for the add-on cars");
     check(ask(ui, "return tostring(SinglePlayer.VehicleInfo())") == "nil", "the garage without a player gives what the game gives");
     check(ask(ui, "return tostring(UIShape.ChangeObjectName('nothing'))") == "nil", "so does a silhouette that isn't there");
-    const std::string garage = ask(ui, "local source = [==[" + rig::contentOf("addon_cars.lua") + "]==]\n" + rig::contentOf("addon_cars_test.lua"));
-    check(garage == "all good", "add-on cars in an imitation of the menus: " + garage);
+    const std::string source = "local source = [==[" + rig::contentOf("addon_cars.lua") + "]==]\n";
+    const std::string menus = ask(ui, source + rig::contentOf("addon_cars_test.lua"));
+    check(menus == "all good", "add-on cars in an imitation of the menus: " + menus);
+    const std::string garage = ask(ui, source + rig::contentOf("garage_test.lua"));
+    check(garage == "all good", "an add-on car in the game's own garage, before a LAN race: " + garage);
 
     static char noFiles[0x300] = {};
     reinterpret_cast<int(__thiscall*)(void*)>(blur::address::kLoadDataFiles)(noFiles); // the game's "read all data files"

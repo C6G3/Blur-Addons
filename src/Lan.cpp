@@ -99,6 +99,12 @@ int standInOf(int car)
     return found != g_standIns.end() ? found->second.car : 0;
 }
 
+bool isAddOnCar(int car)
+{
+    const std::scoped_lock lock(g_mutex);
+    return g_standIns.contains(car);
+}
+
 void setCar(blur::CarChoice& choice, int car, std::uint8_t content)
 {
     choice.car = car;
@@ -160,6 +166,7 @@ void tell(const std::string& text)
 
 bool(__fastcall* g_writeMessage)(void* message, void*, const void* bytes, int size) = nullptr;
 int(__fastcall* g_fillGrid)(void* rules, void*, void* settings, int number) = nullptr;
+void(__fastcall* g_countForCar)(void* progress, void*, int car, int challenge, int amount) = nullptr;
 
 bool __fastcall onWriteMessage(void* message, void* unused, const void* bytes, int size)
 {
@@ -179,6 +186,13 @@ int __fastcall onFillGrid(void* rules, void* unused, void* settings, int number)
     if (data != nullptr && *data != 0) // there is something the host has sent, or this PC as the host
         showAddOnCars(*reinterpret_cast<blur::RaceStart*>(data + 8));
     return g_fillGrid(rules, unused, settings, number);
+}
+
+/// The game has challenges only for its own cars, and crashes when it looks for those of another one.
+void __fastcall onCountForCar(void* progress, void* unused, int car, int challenge, int amount)
+{
+    if (!isAddOnCar(car))
+        g_countForCar(progress, unused, car, challenge, amount);
 }
 
 std::vector<char> packageOf(const std::string& name, const std::map<std::string, std::filesystem::path>& places)
@@ -279,7 +293,8 @@ void frame()
 bool startLan(const Settings& settings)
 {
     g_settings = settings;
-    return hook(blur::address::kWriteMessage, &onWriteMessage, g_writeMessage) && hook(blur::address::kFillGrid, &onFillGrid, g_fillGrid);
+    return hook(blur::address::kWriteMessage, &onWriteMessage, g_writeMessage) && hook(blur::address::kFillGrid, &onFillGrid, g_fillGrid)
+        && hook(blur::address::kCountForCar, &onCountForCar, g_countForCar);
 }
 
 void updateLan()

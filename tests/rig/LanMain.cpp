@@ -165,6 +165,11 @@ void runFirst(FakeSession& session, const std::filesystem::path& received)
     const blur::CarChoice ordinary = choiceOf(gameCar("Dodge_ViperACR_Stock"), 7);
     check(std::memcmp(&ordinary, std::array<blur::CarChoice, 1>{written(ordinary)}.data(), sizeof(ordinary)) == 0, "a car of the game goes out as it is");
 
+    // After a race the game counts it towards the challenges of the car. There are none for this one.
+    std::array<char, 0x1200> progress{};
+    reinterpret_cast<void(__thiscall*)(void*, int, int, int)>(blur::address::kCountForCar)(progress.data(), car->number, 0xD, 1);
+    check(progress == std::array<char, 0x1200>{}, "a race in the add-on car isn't counted for a challenge");
+
     // This PC is the host.
     session.player(2).choice = choiceOf(gameCar("Dodge_ViperACR_Stock"), 7);
     session.player(3).choice = choiceOf(*standIn, 8);
