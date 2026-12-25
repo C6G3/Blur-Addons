@@ -9,6 +9,10 @@ In the folder of a car:
     car.json        its name, its maker, its files, and everything the game knows about it
     handling.json   how it drives: weight, engine, gears, tyres, suspension
     hinges.json     where doors, boot and bumpers swing when they come loose
+    paint.json      the colour it comes in, as light: 0 to 1. The first one is what you look at straight, the others lie
+                    where the paint turns away from you
+    lights.json     the flares around its lamps; null is none
+    materials.json  how clear its glass is and how strong its lamps shine, by part, where that differs from other cars
     sound.json      what its engine and exhaust sound like, from recordings: make_sound.py explains it. Without this
                     file, the car sounds like the one it was made from
 
@@ -33,6 +37,7 @@ from game_files import Archive
 
 CAR, PAINT, HANDLING, HINGES, MAKER, WHEELS = ("AmaxVehicle", "VEH_PaintJob", "RP_CarDynamics", "VEH_Constraints",
                                                "AmaxManufacturer", "AmaxWheelModel")
+LIGHTS, MATERIALS, MATERIAL_OF_PART = "VEH_LightFlares", "VEH_MaterialDefaults", "VEH_MaterialInstance"
 SOUND, SOUND_WIRING, SOUND_GRAPH = "AudioEntityProxy", "AudioEntityDef", "AudioObject"
 
 ADDON_INI = """\
@@ -145,12 +150,27 @@ def start_car(given):
     given.car.mkdir(parents=True, exist_ok=True)
     write_json(given.car / "handling.json", game.values(flask_values.number_in(car.pop("dynamics"))))
     write_json(given.car / "hinges.json", game.values(flask_values.number_in(car["baseVehicle"].pop("constraints"))))
+    if paints := car["baseVehicle"].pop("paintJobs"):
+        write_json(given.car / "paint.json", game.values(flask_values.number_in(paints[0])))
+    if lights := car["baseVehicle"].pop("lightFlares"):
+        write_json(given.car / "lights.json", game.values(flask_values.number_in(lights)))
+    if materials := car["baseVehicle"].pop("materialOverrides"):
+        write_json(given.car / "materials.json", [read_material(game, flask_values.number_in(number))
+                                                  for number in game.values(flask_values.number_in(materials))["defaults"]])
     for made_when_built in ("Name", "Manufacturer", "LocString", "UiIconName"):
         car.pop(made_when_built)
     write_json(given.car / "car.json", {
         "made from": given.source, "maker": "", "name": given.car.name, "model": "", "wheels": "", "picture": "", "badge": "", "share": True,
         "values": car})
     print(f"{given.car}: now give it a name in car.json, change what you like, then: make_car.py build {given.car}")
+
+
+def read_material(game, number):
+    """What the game does with one kind of part: which part, the type of its material, and its values."""
+    entry = game.values(number)
+    material = flask_values.number_in(entry["material"])
+    pack, record = game.found[material]
+    return entry["part"] | {"@type": pack.types[record.type].name} | game.values(material)
 
 
 def build_car(given):
@@ -181,13 +201,14 @@ def build_car(given):
         return texts[f"ADDON_{what}_{key}".upper()][0]
 
     # What the car points at: things of its own, or those of the car it was made from.
-    records, handling = {}, {}
+    records, handling, look = {}, {}, {}
     number = recipe.get("number") or number_for("")
     if number in game.found:
         raise SystemExit(f"the game has something else under the number {number}")
     car = {"Name": original["Name"], "UiIconName": original["UiIconName"], "LocString": original["LocString"],
            "Manufacturer": original["Manufacturer"], "dynamics": original["dynamics"]} | recipe["values"]
-    car["baseVehicle"] = {"constraints": original["baseVehicle"]["constraints"]} | car["baseVehicle"]
+    car["baseVehicle"] = {field: original["baseVehicle"][field] for field in ("constraints", "paintJobs", "lightFlares", "materialOverrides")} \
+        | car["baseVehicle"]
     if (given.car / "handling.json").exists():
         handling[number_for("handling")] = (HANDLING, read_json(given.car / "handling.json") | {"name": key})
         car["dynamics"] = flask_values.reference(next(iter(handling)))
@@ -195,6 +216,26 @@ def build_car(given):
         hinges = number_for("hinges")
         records[hinges] = (HINGES, read_json(given.car / "hinges.json"))
         car["baseVehicle"]["constraints"] = flask_values.reference(hinges)
+    if (given.car / "paint.json").exists():
+        paint = number_for("paint")
+        look[paint] = (PAINT, read_json(given.car / "paint.json") | {"name": key})
+        car["baseVehicle"]["paintJobs"] = [flask_values.reference(paint)]
+    if (given.car / "lights.json").exists():
+        lights = number_for("lights")
+        records[lights] = (LIGHTS, read_json(given.car / "lights.json"))
+        car["baseVehicle"]["lightFlares"] = flask_values.reference(lights)
+    if (given.car / "materials.json").exists():
+        parts = []
+        for entry in read_json(given.car / "materials.json"):
+            part = {field: entry.pop(field) for field in ("partCode", "subCode")}
+            what = f"material {part['partCode']} {part['subCode']}"
+            material, of_part = number_for(what), number_for(f"{what}, its part")
+            look[material] = (entry.pop("@type"), entry)
+            look[of_part] = (MATERIAL_OF_PART, {"part": part, "material": flask_values.reference(material)})
+            parts.append(flask_values.reference(of_part))
+        materials = number_for("materials")
+        look[materials] = (MATERIALS, {"defaults": parts, "defaultPaintJob": None})
+        car["baseVehicle"]["materialOverrides"] = flask_values.reference(materials)
     if recipe.get("name"):
         car["LocString"] = text_for("MODEL", recipe["name"])
     if recipe.get("maker"):
@@ -254,9 +295,10 @@ def build_car(given):
     (out / "addon.ini").write_text(ADDON_INI.format(stand_in=game.names[base], share=int(recipe.get("share", True))), encoding="utf-8")
     (out / f"{key}.bin").write_bytes(flask_values.make(game.schema(CAR), records).write())
     # The game reads them in the order of their names. A sound looks up its wiring at once, so that comes before it.
-    for name, made in (("handling", handling), ("sound wiring", wirings), ("sound", sounds)):
+    for name, like, made in (("handling", HANDLING, handling), ("look", MATERIALS, look), ("sound wiring", SOUND_WIRING, wirings),
+                             ("sound", SOUND, sounds)):
         if made:
-            (out / f"{key} {name}.bin").write_bytes(flask_values.make(game.schema(next(iter(made.values()))[0]), made).write())
+            (out / f"{key} {name}.bin").write_bytes(flask_values.make(game.schema(like), made).write())
     for place, content in files.items():
         (out / place).parent.mkdir(parents=True, exist_ok=True)
         (out / place).write_bytes(content)

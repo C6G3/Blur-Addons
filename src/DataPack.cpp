@@ -60,8 +60,9 @@ struct Known {
     std::vector<std::uint16_t> parts;
 };
 const Known kKnown[] = {
-    {"2c3dd40c5bfc82aab6b6caab8cdf352371531e0b5189dab408b81c8a9922af5c", {7, 8, 16, 19}}, // AmaxVehicle, AmaxWheelModel, VEH_Constraints, AmaxManufacturer
+    {"2c3dd40c5bfc82aab6b6caab8cdf352371531e0b5189dab408b81c8a9922af5c", {7, 8, 16, 19, 59}}, // AmaxVehicle, AmaxWheelModel, VEH_Constraints, AmaxManufacturer, VEH_LightFlares
     {"c63b8a1b9a41d32c74f8ead0247ccad05d2eaacd60f631fc195416cd731f936d", {1}},            // RP_CarDynamics
+    {"d682311f62e3d6d0adf06584dce86455ff06071e5296e00494edcf53aaa3a3de", {0, 2, 3, 4, 5, 6, 7, 8, 9}}, // VEH_PaintJob, VEH_MaterialInstance, VEH_MaterialDefaults and the six kinds of VEH_Material
     {"025cf312877b47fbafc7e2162431dce3cf2bf5d20f227fa1d98322a409a3e46e", {1}},            // AudioEntityDef
     {"feb2f70455cba0abcd2a4070370e5c6b168169392877cd28fcb30fc563c4b0ff", {0, 2}},         // AudioObject, AudioEntityProxy
 };

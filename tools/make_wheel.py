@@ -11,10 +11,19 @@ wheel.json says where the new ones come from. Paths start at its folder; lengths
     "pieces"         the start of the names of the wheel's pieces in it, for example "wheel_lf"
     "tyre"           the end of the tyre's name; the tyre says where the wheel's middle is
     "rim_radius"     to the outer edge of the rim's lip, and "rim_outside", the x of its outside
-    "flatten"        0.85 makes the wheel a little flatter, so that its hub stays clear of the game's brakes
+    "flatten"        1 keeps its shape. 0.85 makes it a little flatter, for a hub that touches the brakes of a stock car
+    "cut"            the x from which on the rim belongs to this file. What lies further in, its barrel, is in the car's
+                     own file then. Left out: the car's file has a stock car's ring, and this covers it
     "surfaces"       the end of a piece's name -> "colour" (red, green, blue, 0 to 1) and "triangles" of the 4
-                     detail levels. Pieces that aren't named here are left out
-    "cap"            the maker's badge: "picture" (square), "radius", "outside" (its x) and "length"
+                     detail levels ("all": every one that can be seen). Pieces that aren't named here are left out. The
+                     colour becomes a small picture: the game gives every rim without one the same grey.
+                     "shine": the strength of its reflections, straight and at a flat angle, [0.1, 0.01] in the game's own
+                     wheels; "highlight": the colour of the light on it, white in the game's own wheels and too much for
+                     a black rim. Left out: the surface's own colour
+    "cap"            the maker's badge: "picture" (square), "radius", "outside" (its x) and "length"; "shine" and
+                     "highlight" as above. Left out: a faint light, so that the badge stays readable
+    "solid"          how solid the turning wheel is between its spokes, 0 to 1. Left out: 0, one looks through it as in
+                     most of the game's own wheels. A dark wheel that covers its brakes wants about 0.9
     "car"            the car's .model file: what its tyres hide is left out of the wheel
     "scale", "depth" the wheelScaleFront and wheelDepthFront of car.json: where the car puts the wheel
     "like"           the wheel of the game that is filled with all this, a .model file
@@ -36,7 +45,11 @@ from PIL import Image
 
 # All lengths from here on: 1 is the radius of the rim, x points away from the car, 0 is where the car
 # puts the wheel (its wheelDepth).
-OUTSIDE = 0.016     # the rim's outside lies this far in front of the car's own rim, to cover it
+OUTSIDE = 0.016     # the rim's outside lies this far in front of a stock car's own ring, to cover it
+ALL = 10 ** 9       # more triangles than any wheel has
+SHINE = [0.1, 0.01] # of the game's own wheels
+FAINT = [0.05] * 3  # the light on a badge
+SHADOW = 0.4        # as bright as this part of its surfaces is a turning wheel between its spokes
 SPAN = 1.25         # the depth pictures reach this far from the middle, ...
 PIXELS = 420        # ... have this many pixels each way, ...
 DOTS = 60000        # ... and are made of this many dots per square unit
@@ -119,6 +132,17 @@ def dots_on(corners, amount=DOTS):
     u, v = np.where(u + v > 1, 1 - u, u), np.where(u + v > 1, 1 - v, v)
     a, b, c = corners[which].transpose(1, 0, 2)
     return a + u * (b - a) + v * (c - a), which
+
+
+def as_in_pictures(colour):
+    """Pictures keep more steps for dark colours (sRGB); 0 to 1 becomes 0 to 1."""
+    colour = np.clip(colour, 0, 1)
+    return np.where(colour <= 0.0031308, 12.92 * colour, 1.055 * colour ** (1 / 2.4) - 0.055)
+
+
+def as_light(colour):
+    """The other way round."""
+    return np.where(colour <= 0.04045, colour / 12.92, ((colour + 0.055) / 1.055) ** 2.4)
 
 
 # What is seen, and how much light gets there --------------------------------------------------------------
@@ -308,13 +332,14 @@ def front_of_rim(place):
     return place[:, 0] + 0.09 + 4 * np.maximum(0, 0.80 - np.hypot(place[:, 1], place[:, 2]))
 
 
-def is_doubled(corners, cap_radius, cap_from):
-    """Which triangles have a double: the ring behind the lip in the car's file, the middle of the hub in the cap."""
+def is_doubled(corners, cap_radius, cap_from, stock_ring):
+    """Which triangles have a double: the ring behind the lip in the file of a stock car, the middle of the hub in the
+    cap."""
     middle, (normal, _) = corners.mean(axis=1), normals_of(corners)
     radius = np.hypot(middle[:, 1], middle[:, 2])
     towards_middle = np.abs((normal[:, 1:] * middle[:, 1:]).sum(axis=1)) / np.maximum(radius, 1e-9)
     ring = (radius > 0.78) & (middle[:, 0] < -0.045) & (towards_middle > 0.45)
-    return ring | ((radius < 1.08 * cap_radius) & (middle[:, 0] > cap_from))
+    return (ring & stock_ring) | ((radius < 1.08 * cap_radius) & (middle[:, 0] > cap_from))
 
 
 def cap(radius, outside, inside, steps):
@@ -331,8 +356,9 @@ def cap(radius, outside, inside, steps):
     return places, normals, np.concatenate([end, side]), picture
 
 
-def turning_picture(surfaces, size=512, smear=9):
-    """How the wheel looks from outside when it turns: smeared by so many degrees, see-through between the spokes."""
+def turning_picture(surfaces, solid=0, size=512, smear=9):
+    """How the wheel looks from outside when it turns: smeared by so many degrees, and between the spokes as solid as
+    `solid` says, with the shadow that lies there."""
     picture, depth = np.zeros((size * size, 4)), np.full(size * size, -np.inf)
     for corners, colour in surfaces:
         normal, _ = normals_of(corners)
@@ -351,7 +377,12 @@ def turning_picture(surfaces, size=512, smear=9):
     layers = [Image.fromarray(layer.astype(np.float32)) for layer in picture.reshape(size, size, 4).transpose(2, 0, 1)]
     turned = np.stack([np.mean([np.asarray(layer.rotate(turn, Image.BILINEAR)) for turn in np.linspace(-smear, smear, 25)], axis=0)
                        for layer in layers], axis=2)
-    turned[..., :3] /= np.maximum(turned[..., 3:], 1 / 255)
+    y, x = np.mgrid[0:size, 0:size] - (size - 1) / 2
+    wheel = np.clip(size / 2.004 - np.hypot(x, y), 0, 1)[..., None]     # 1 on the wheel, 0 in the corners around it
+    behind = (1 - turned[..., 3:]) * solid * wheel
+    shadow = SHADOW * np.average([colour for _, colour in surfaces[:-1]], axis=0, weights=[len(corners) for corners, _ in surfaces[:-1]])
+    turned = np.concatenate([turned[..., :3] + behind * shadow, turned[..., 3:] + behind], axis=2)
+    turned[..., :3] = as_in_pictures(turned[..., :3] / np.maximum(turned[..., 3:], 1 / 255))
     return np.clip(turned * 255 + 0.5, 0, 255).astype(np.uint8)
 
 
@@ -379,7 +410,7 @@ class WheelFile:
         return self.format.parts.layout(self.format.parts.vertex_buffer(self.scene, part.vb))
 
     def _edit(self, part, levels):
-        """New contents for a part, from [(places, normals, triangles, light, picture places or None)]."""
+        """New contents for a part, from [(places, normals, triangles, light, picture places)]."""
         parts, layout = self.format.parts, self._layout(part)
         rows, triangles, count = [], [], 0
         for places, normals, numbers, light, picture in levels:
@@ -388,22 +419,26 @@ class WheelFile:
             parts.encode(raw, parts.find(layout, parts.POSITION), places * mirrored)
             parts.encode(raw, parts.find(layout, parts.NORMAL), normals * mirrored)
             parts.encode(raw, parts.find(layout, parts.COLOR), light)
-            if picture is not None:
-                parts.encode(raw, parts.find(layout, parts.TEXCOORD), picture)
+            parts.encode(raw, parts.find(layout, parts.TEXCOORD), picture)
             rows.append(raw)
             triangles.append(numbers[:, ::-1] + count)
             count += len(places)
         return parts.Edit(np.concatenate(rows), triangles)
 
     def fill(self, record, levels):
+        record["w"][2] = self.format.parts.LIST     # so many small triangles take less room as a list than as a strip
         part = self._part(record)
         self.format.parts.rebuild(self.scene, {part.key: self._edit(part, levels)})
 
     def add(self, like, levels):
-        """One more part, like this one but with a colour of its own."""
+        """One more part, like this one but with a picture of its own. (`like` has to be filled afterwards.)"""
+        like["w"][2] = self.format.parts.LIST
         part = self._part(like)
         edit = self._edit(part, levels)
         return self.format.parts.add_part(self.scene, part, part.element, edit.vertices, edit.lods)
+
+    def remove(self, record):
+        self.format.parts.remove_part(self._part(record))
 
     def set(self, record, name, values):
         """Changes a value of the material of a part."""
@@ -417,8 +452,9 @@ class WheelFile:
             at += element["count"]
         raise SystemExit(f"the wheel it is made like has no {name}")
 
-    def colour(self, record, colour):
-        self.set(record, "g_MattParams", [struct.pack("<f", value) for value in colour])
+    def numbers(self, record, name, values):
+        """Changes the first numbers of a value."""
+        self.set(record, name, [struct.pack("<f", value) for value in values])
 
     def picture(self, record, name, rgba, see_through=False):
         code, mips, pixels = self.format.textures.compress(rgba, see_through)
@@ -461,23 +497,31 @@ def make(recipe, folder):
     pieces = read_obj(folder / recipe["source"], recipe["pieces"])
     tyre = next(corners for name, corners in pieces.items() if name.endswith(recipe["tyre"])).reshape(-1, 3)
     middle = np.r_[recipe["rim_outside"], (tyre[:, 1:].min(0) + tyre[:, 1:].max(0)) / 2]
-    radius, flatten, scale, depth = recipe["rim_radius"], recipe["flatten"], recipe["scale"], recipe["depth"]
+    radius, flatten, scale, depth = recipe["rim_radius"], recipe.get("flatten", 1), recipe["scale"], recipe["depth"]
+    whole = "cut" in recipe                         # the barrel that belongs to these spokes is in the car's file
+    outside = 0 if whole else OUTSIDE
 
     def along(x):
-        return (x - recipe["rim_outside"]) / radius * flatten + OUTSIDE
+        return (x - recipe["rim_outside"]) / radius * flatten + outside
+
+    def belongs_here(place):
+        return place[:, 0] - along(recipe["cut"]) if whole else front_of_rim(place)
 
     surfaces = {end: (np.concatenate([corners for name, corners in pieces.items() if name.endswith(end)]) - middle) / radius * [flatten, 1, 1]
-                + [OUTSIDE, 0, 0] for end in recipe["surfaces"]}
+                + [outside, 0, 0] for end in recipe["surfaces"]}
     badge = recipe["cap"]
     cap_radius, cap_outside, cap_inside = badge["radius"] / radius, along(badge["outside"]), along(badge["outside"] - badge["length"])
 
     dots = np.concatenate([dots_on(part)[0] for part in (*surfaces.values(), *rest_of_the_wheel(folder / recipe["car"], formats, scale, depth))])
     levels = {}
     for end, corners in surfaces.items():
-        points, triangles = weld(cut(corners, front_of_rim))
+        points, triangles = weld(cut(corners, belongs_here))
         seen = with_neighbours(triangles, seen_from_outside(points[triangles], dots))
-        triangles = without_bits(points, triangles[seen & ~is_doubled(points[triangles], cap_radius, cap_outside - 0.07)])
-        levels[end] = [with_normals(*level) for level in simplify(points, triangles, recipe["surfaces"][end]["triangles"])]
+        triangles = triangles[seen & ~is_doubled(points[triangles], cap_radius, cap_outside - 0.07, not whole)]
+        goals = [ALL if goal == "all" else goal for goal in recipe["surfaces"][end]["triangles"]]
+        if goals[0] != ALL:
+            triangles = without_bits(points, triangles)
+        levels[end] = [with_normals(*level) for level in simplify(points, triangles, goals)]
         print(f"{end}: {len(corners):,} triangles, {len(triangles):,} of them seen, now " + ", ".join(str(len(t)) for _, _, t in levels[end]))
     levels["the cap"] = [cap(cap_radius, cap_outside, cap_inside, steps) for steps in (28, 18, 12, 8)]
 
@@ -487,19 +531,32 @@ def make(recipe, folder):
     every = [level for end in levels for level in levels[end]]
     light = baked_light(np.concatenate([level[0] for level in every]), np.concatenate([level[1] for level in every]), dots)
     light = np.split(light, np.cumsum([len(level[0]) for level in every])[:-1])
-    ready = {end: [(*level[:3], light.pop(0), level[3] if len(level) > 3 else None) for level in levels[end]] for end in levels}
+    ready = {end: [(*level[:3], light.pop(0), level[3] if len(level) > 3 else np.full((len(level[0]), 2), 0.5))
+                   for level in levels[end]] for end in levels}
 
+    # The game paints the material of the plain spokes in a grey of its own, whatever the file says. Only a picture
+    # keeps its colour, so the surfaces get the material of the cap, each with a picture of one colour.
     wheel = WheelFile(folder / recipe["like"], formats)
-    first, *others = recipe["surfaces"]
-    for end in others:
-        wheel.colour(wheel.add(wheel.spokes, ready[end]), recipe["surfaces"][end]["colour"])
-    wheel.fill(wheel.spokes, ready[first])
-    wheel.colour(wheel.spokes, recipe["surfaces"][first]["colour"])
-    wheel.fill(wheel.cap, ready["the cap"])
     name = Path(recipe["output"]).stem.replace(" ", "_")
-    wheel.picture(wheel.cap, f"{name}_badge", np.asarray(Image.open(folder / badge["picture"]).convert("RGBA").resize((256, 256), Image.LANCZOS)))
+    for end, surface in recipe["surfaces"].items():
+        plain = np.full((8, 8, 4), 255, np.uint8)
+        plain[..., :3] = np.rint(as_in_pictures(np.array(surface["colour"])) * 255)
+        part = wheel.add(wheel.cap, ready[end])
+        wheel.picture(part, f"{name}_{end}", plain)
+        wheel.numbers(part, "g_vMtlParameters", surface.get("shine", SHINE))
+        wheel.numbers(part, "g_MattParams", surface.get("highlight", surface["colour"]))
+    wheel.remove(wheel.spokes)
+    wheel.fill(wheel.cap, ready["the cap"])
+    wheel.numbers(wheel.cap, "g_vMtlParameters", badge.get("shine", SHINE))
+    wheel.numbers(wheel.cap, "g_MattParams", badge.get("highlight", FAINT))
+    face = np.asarray(Image.open(folder / badge["picture"]).convert("RGBA").resize((256, 256), Image.LANCZOS))
+    wheel.picture(wheel.cap, f"{name}_badge", face)
     wheel.picture(wheel.turning, f"{name}_blur", turning_picture(
-        [(solid[number], recipe["surfaces"][end]["colour"]) for number, end in enumerate(recipe["surfaces"])] + [(solid[-1], [0.2, 0.2, 0.2])]), True)
+        [(solid[number], recipe["surfaces"][end]["colour"]) for number, end in enumerate(recipe["surfaces"])] + [(solid[-1], as_light(face[..., :3] / 255).mean(axis=(0, 1)))],
+        recipe.get("solid", 0)), True)
+    most = next(iter(recipe["surfaces"].values()))      # the wheel that turns shines like its first surface
+    wheel.numbers(wheel.turning, "g_vMtlParameters", most.get("shine", SHINE))
+    wheel.numbers(wheel.turning, "g_MattParams", most.get("highlight", most["colour"]))
     wheel.save(folder / recipe["output"])
     print(f"{folder / recipe['output']}: {(folder / recipe['output']).stat().st_size:,} bytes")
     return solid
