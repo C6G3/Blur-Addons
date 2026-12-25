@@ -11,7 +11,9 @@ In the folder of a car:
     hinges.json     where doors, boot and bumpers swing when they come loose
     paint.json      the colour it comes in, as light: 0 to 1. The first one is what you look at straight, the others lie
                     where the paint turns away from you
-    lights.json     the flares around its lamps; null is none
+    lights.json     the flares around its lamps: one of the game's ("list" shows them), one of its own in { }, made of
+                    layers with a size and an intensity each, or null for none. Low beam is "headLight"; lamps called
+                    e_FogLight_... get "fogLight"
     materials.json  how clear its glass is and how strong its lamps shine, by part, where that differs from other cars
     sound.json      what its engine and exhaust sound like, from recordings: make_sound.py explains it. Without this
                     file, the car sounds like the one it was made from
@@ -37,7 +39,7 @@ from game_files import Archive
 
 CAR, PAINT, HANDLING, HINGES, MAKER, WHEELS = ("AmaxVehicle", "VEH_PaintJob", "RP_CarDynamics", "VEH_Constraints",
                                                "AmaxManufacturer", "AmaxWheelModel")
-LIGHTS, MATERIALS, MATERIAL_OF_PART = "VEH_LightFlares", "VEH_MaterialDefaults", "VEH_MaterialInstance"
+LIGHTS, FLARE, MATERIALS, MATERIAL_OF_PART = "VEH_LightFlares", "Light_Object", "VEH_MaterialDefaults", "VEH_MaterialInstance"
 SOUND, SOUND_WIRING, SOUND_GRAPH = "AudioEntityProxy", "AudioEntityDef", "AudioObject"
 
 ADDON_INI = """\
@@ -130,7 +132,7 @@ def read_json(path):
 
 def show_list(given):
     game = Game(given.game)
-    for title, type_name in (("cars", CAR), ("colours", PAINT)):
+    for title, type_name in (("cars", CAR), ("colours", PAINT), ("flares", FLARE)):
         print(f"\n{title}:")
         for name, number in game.named(type_name):
             print(f"  0x{number:08x}  {name}")
@@ -201,7 +203,7 @@ def build_car(given):
         return texts[f"ADDON_{what}_{key}".upper()][0]
 
     # What the car points at: things of its own, or those of the car it was made from.
-    records, handling, look = {}, {}, {}
+    records, handling, look, flares = {}, {}, {}, {}
     number = recipe.get("number") or number_for("")
     if number in game.found:
         raise SystemExit(f"the game has something else under the number {number}")
@@ -221,8 +223,13 @@ def build_car(given):
         look[paint] = (PAINT, read_json(given.car / "paint.json") | {"name": key})
         car["baseVehicle"]["paintJobs"] = [flask_values.reference(paint)]
     if (given.car / "lights.json").exists():
-        lights = number_for("lights")
-        records[lights] = (LIGHTS, read_json(given.car / "lights.json"))
+        lights, lamps = number_for("lights"), read_json(given.car / "lights.json")
+        for lamp, flare in lamps.items():
+            if isinstance(flare, dict):
+                own = number_for(f"flare {lamp}")
+                flares[own] = (FLARE, flare | {"name": f"{key} {lamp}"})
+                lamps[lamp] = flask_values.reference(own)
+        records[lights] = (LIGHTS, lamps)
         car["baseVehicle"]["lightFlares"] = flask_values.reference(lights)
     if (given.car / "materials.json").exists():
         parts = []
@@ -295,8 +302,8 @@ def build_car(given):
     (out / "addon.ini").write_text(ADDON_INI.format(stand_in=game.names[base], share=int(recipe.get("share", True))), encoding="utf-8")
     (out / f"{key}.bin").write_bytes(flask_values.make(game.schema(CAR), records).write())
     # The game reads them in the order of their names. A sound looks up its wiring at once, so that comes before it.
-    for name, like, made in (("handling", HANDLING, handling), ("look", MATERIALS, look), ("sound wiring", SOUND_WIRING, wirings),
-                             ("sound", SOUND, sounds)):
+    for name, like, made in (("flares", FLARE, flares), ("handling", HANDLING, handling), ("look", MATERIALS, look),
+                             ("sound wiring", SOUND_WIRING, wirings), ("sound", SOUND, sounds)):
         if made:
             (out / f"{key} {name}.bin").write_bytes(flask_values.make(game.schema(like), made).write())
     for place, content in files.items():

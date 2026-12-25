@@ -103,7 +103,7 @@ void tryHarm(const addon::DataPack& pack)
         record += 8;
     const std::size_t objects = section(7), texts = objects + number(section(5) + 8);
     check(refuses(section(0) + 2, std::uint16_t{0xFFFF}) && refuses(section(2) + 4, std::uint16_t{0x4000}), std::format("{} is refused when it describes its data in another way", pack.file));
-    check(refuses(record + 4, std::uint16_t{10}), "  or brings something else than a car"); // number 10 is no part of a car in any of them
+    check(refuses(record + 4, std::uint16_t{11}), "  or brings something else than a car"); // number 11 is no part of a car in any of them
     check(refuses(record + 6, std::uint16_t{0x7000}) && refuses(section(5) + 8, 0x7FFFFFF0u) && refuses(section(6) + 2, std::uint16_t{0xFFF0}), "  or leads out of itself");
     const auto backslash = static_cast<std::uint8_t>((0xCC - '\\') ^ 0xB3); // the first letter of the first text, scrambled
     check(number(section(5) + 12) == 0 || refuses(texts, backslash), "  or names a file somewhere else");
