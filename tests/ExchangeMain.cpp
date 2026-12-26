@@ -148,7 +148,7 @@ void tryHarm(const fs::path& place)
     for (const char* name : {"..\\evil.model", "..\\..\\evil.model", "C:\\evil.model", "C:evil.model", "\\evil.model", "/evil.model", "\\\\pc\\share\\evil.model", "models\\vehicles\\..\\..\\..\\evil.model",
                              "models/vehicles/evil.model", "evil.exe", "evil.asi", "evil.dll", "evil.lua", "models\\vehicles\\evil.exe", "models\\vehicles\\evil.model.exe", "models\\vehicles\\evil.model:stream.model",
                              "models\\vehicles\\nul.model", "models\\vehicles\\COM1.model", "models\\vehicles\\_evil.model", "models\\vehicles\\.model", "", "models\\vehicles\\ .model",
-                             "models\\vehicles\\evil.model ", "models\\vehicles\\evil.model.", "models\\levels\\evil.model", "ui\\data\\evil.bpr", "loc\\evil.loc", "addon.ini", "gamedata\\xt\\amax.bin", "scripts\\evil.lua"})
+                             "models\\vehicles\\evil.model ", "models\\vehicles\\evil.model.", "models\\levels\\evil.model", "ui\\data\\evil.bpr", "loc\\evil.loc", "BlurAddOns.ini", "gamedata\\xt\\amax.bin", "scripts\\evil.lua"})
         check(refusesFile(name, model), std::format("  \"{}\" is refused", name));
     check(refusesFile(std::string("models\\vehicles\\evil\0.model", 27), model), "  a name with a zero in it is refused");
 
@@ -206,7 +206,7 @@ void run(const fs::path& place)
     write(addOn / "audio/dat/test_engine.dat", file("JBOA", 9000));
     // All of this stays at home:
     write(addOn / "loc/test.loc", file("OLTX", 400));
-    write(addOn / "addon.ini", "StandIn=Audi_TT_Stock");
+    write(addOn / "BlurAddOns.ini", "StandIn=Audi_TT_Stock");
     write(addOn / "ui/data/test.bpr", file("2RZB", 500000));
     write(addOn / "gamedata/xt/amax.bin", file("KSLF", 1000));
     write(addOn / "readme.txt", "hello");

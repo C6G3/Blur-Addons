@@ -23,8 +23,7 @@ That's all. These are there now:
 The ASI loader comes with the zip because it is easy to get the wrong one: Blur is a 32-bit game, and with a 64-bit
 `dinput8.dll` nothing happens at all.
 
-You need version 1.2 of Blur. [BlurScriptHook](https://github.com/C6G3/BlurScriptHook), the console for Blur, can be there as
-well, but it has to be **0.8 or newer**.
+You need version 1.2 of Blur.
 
 To take the plugin out again, delete `BlurAddOns.asi` and `BlurAddOns.ini` in `[game folder]\scripts`, and the folder
 `addons`.
@@ -41,8 +40,17 @@ about 170 cars.
 An add-on car can drive in every event, also where the event doesn't allow its class; `AnyEvent=0` in
 `[game folder]\scripts\BlurAddOns.ini` changes that.
 
-With [BlurAdvancedCamera](https://github.com/C6G3/BlurAdvancedCamera), more views on your car, you can also sit in it. An
-add-on car can bring the right place for your eyes, and where you move the camera yourself comes first.
+## Other plugins
+
+They all work side by side, and none of them has to be there. An add-on car can bring something for each of them:
+
+| | |
+| --- | --- |
+| [BlurAdvancedCamera](https://github.com/C6G3/BlurAdvancedCamera) | more views on your car, also from the driver's seat. The car says where your eyes belong; where you move the camera yourself comes first |
+| [BlurTriggers](https://github.com/C6G3/BlurTriggers) | opens doors and lids with the mouse. The car can have things to click and sounds that only it has |
+| [BlurScriptHook](https://github.com/C6G3/BlurScriptHook) | a console and Lua scripts. It has to be **0.8 or newer** |
+
+In the folder of a car, the settings for a plugin stand in a file called like the plugin, for example `BlurTriggers.ini`.
 
 ## If something is wrong
 
@@ -59,7 +67,8 @@ and what is wrong with the others.
 
 In the running game, in December 2026: a new car chosen in the garage, with its model, name, maker's logo and picture, and
 driven in races with its own handling and engine sound; the same car chosen in the lobby of a race over the local network and
-driven from the start to the results, with one player.
+driven from the start to the results, with one player. Also a car as a `.pak` file, with the places of its doors for BlurTriggers
+and a wing that shakes after a crash.
 
 Not tried in the running game yet, but with the game's own code outside it: such a race with several players, the choice of
 cars in split screen, and 100 add-ons with pictures at once. If you try one of these, please

@@ -50,16 +50,17 @@ std::filesystem::path cameraSettings()
     return std::filesystem::path(file).replace_extension(L".ini");
 }
 
-void tellCamera(const std::filesystem::path& settings, std::string_view addOnIni, std::string_view addOn, std::span<const int> cars)
+void tellCamera(const std::filesystem::path& settings, std::string_view ofAddOn, std::string_view addOn, std::span<const int> cars)
 {
     if (settings.empty())
         return;
-    constexpr std::pair<std::string_view, const wchar_t*> kLines[] = {
-        {"CameraInterior", L"AddOnInterior"}, {"CameraFar", L"AddOnFar"}, {"CameraClose", L"AddOnClose"}};
+    constexpr std::pair<std::string_view, const wchar_t*> kLines[] = {{"Interior", L"AddOnInterior"}, {"Far", L"AddOnFar"}, {"Close", L"AddOnClose"}};
     for (const auto& [line, key] : kLines) {
-        const std::string value = iniValue(addOnIni, line);
+        std::string value = iniValue(ofAddOn, line);
+        if (value.empty())
+            value = iniValue(ofAddOn, "Camera" + std::string(line));
         if (!isNumbers(value)) {
-            warning("Add-on {}: {} in its addon.ini has to be numbers.", addOn, line);
+            warning("Add-on {}: the line {} for its cameras has to be numbers.", addOn, line);
             continue;
         }
         for (const int car : cars) {

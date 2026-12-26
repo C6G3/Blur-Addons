@@ -50,7 +50,7 @@ std::span<const blur::Car* const> allCars()
     return {memoryAt<const blur::Car* const*>(blur::address::kCars), static_cast<std::size_t>(memoryAt<int>(blur::address::kCarCount))};
 }
 
-/// The car that addon.ini names, or else the first one of the game in the same class.
+/// The car that its BlurAddOns.ini names, or else the first one of the game in the same class.
 StandIn standInFor(const AddOn& addOn, const blur::Car& car)
 {
     const auto isOurs = [](const blur::Car* one) {

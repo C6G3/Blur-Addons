@@ -14,8 +14,12 @@
 
 #include <windows.h>
 
+#include <algorithm>
+#include <exception>
 #include <mutex>
+#include <optional>
 #include <string_view>
+#include <vector>
 
 namespace {
 
@@ -102,6 +106,24 @@ DWORD WINAPI startLater(void*)
 }
 
 } // namespace
+
+/// For other plugins: a file of the add-on that brings this car, for example "BlurTriggers.ini". Whether the add-on is a
+/// folder or a single file makes no difference. Copies as much as there is room for, and returns how long the whole file is;
+/// -1 when there is none. From any thread.
+extern "C" __declspec(dllexport) int __cdecl BlurAddOnsRead(int car, const char* file, char* buffer, int room)
+{
+    try {
+        const std::optional<std::vector<char>> content = file != nullptr ? addon::fileOf(car, file) : std::nullopt;
+        if (!content)
+            return -1;
+        if (buffer != nullptr && room > 0)
+            std::copy_n(content->begin(), std::min(content->size(), static_cast<std::size_t>(room)), buffer);
+        return static_cast<int>(content->size());
+    } catch (const std::exception& error) {
+        addon::warning("{} can't be read: {}.", file, error.what());
+        return -1;
+    }
+}
 
 /// Ultimate ASI Loader calls this right after loading the file.
 extern "C" __declspec(dllexport) void InitializeASI() { startOnce(); }

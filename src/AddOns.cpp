@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <cstring>
 #include <format>
+#include <mutex>
 #include <span>
 #include <stdexcept>
 #include <string_view>
@@ -389,6 +390,14 @@ void prepareSounds(int firstWiring, int firstSound, Database& database)
 // The add-ons ----------------------------------------------------------------------------------
 
 std::vector<AddOn> g_addOns;
+std::mutex g_addOnsMutex; ///< for whoever adds one, and for fileOf()
+
+/// What is in a text file of the add-on. Nothing when it isn't there.
+std::string textIn(Source& source, std::string_view file)
+{
+    const std::vector<char> text = source.readIfThere(file).value_or(std::vector<char>());
+    return {text.begin(), text.end()};
+}
 
 /// What is in front of the first \ of every file: models, ui...
 std::vector<std::string> foldersOf(const std::vector<std::string>& files)
@@ -407,18 +416,18 @@ void load(const std::filesystem::path& place, std::vector<DataPack> packs, bool 
     AddOn addOn{.name = place.filename().string(), .place = place, .received = received};
     Database& database = addon::database();
     Source source(place);
-    std::string ini;
+    const std::string old = textIn(source, "addon.ini"); // until 0.10 everything stood in there
+    const std::string own = textIn(source, "BlurAddOns.ini");
+    const std::string& ini = own.empty() ? old : own;
+    const std::string camera = textIn(source, "BlurAdvancedCamera.ini");
+    addOn.standIn = iniValue(ini, "StandIn");
+    addOn.shared = iniValue(ini, "Share") != "0";
 
     // All of it or nothing: with the same car there twice, one would get the 3D model of the other.
     for (const std::string& file : source.files()) {
         if (received && gameHas(file))
             throw std::runtime_error(file + " would take the place of a file that is there already");
-        if (compareNoCase(file, "addon.ini") == 0) {
-            const std::vector<char> text = source.read(file);
-            ini.assign(text.begin(), text.end());
-            addOn.standIn = iniValue(ini, "StandIn");
-            addOn.shared = iniValue(ini, "Share") != "0";
-        } else if (isKind(file, "", ".bin"))
+        if (isKind(file, "", ".bin"))
             packs.push_back({file, source.read(file)});
     }
     for (const DataPack& pack : packs)
@@ -429,6 +438,8 @@ void load(const std::filesystem::path& place, std::vector<DataPack> packs, bool 
     const std::string where = source.isArchive() ? "\\" : place.string() + "\\";
     std::string names;
     for (const std::string& folder : folders) {
+        if (compareNoCase(folder, "trigger sounds") == 0) // the game has no use for them
+            continue;
         if (compareNoCase(folder, "gamedata") == 0) { // the game checks the signature of these
             warning("Add-on {}: its folder gamedata is left out, the game's own data stays as it is.", addOn.name);
             continue;
@@ -452,19 +463,33 @@ void load(const std::filesystem::path& place, std::vector<DataPack> packs, bool 
     for (int i = cars; i < carCount(); ++i) // new ones go to the end of the game's list
         addOn.cars.push_back(memoryAt<const blur::Car* const*>(blur::address::kCars)[i]->number);
     if (!received) // nobody here sits in the car of another player
-        attempt(addOn.name, [&] { tellCamera(cameraSettings(), ini, addOn.name, addOn.cars); });
+        attempt(addOn.name, [&] { tellCamera(cameraSettings(), camera.empty() ? old : camera, addOn.name, addOn.cars); });
 
     if (received) { // the game has done its own part of this long ago
         if (hasSounds && soundList()->wirings.count > wirings)
             attempt(addOn.name, [&] { prepareSounds(wirings, sounds, database); });
         callGame("sorting the makers", [] { reinterpret_cast<void(__thiscall*)(std::uintptr_t)>(blur::address::kSortMakers)(blur::address::kMakers); });
     }
+    const std::lock_guard lock(g_addOnsMutex);
     g_addOns.push_back(std::move(addOn));
 }
 
 } // namespace
 
 const std::vector<AddOn>& addOns() { return g_addOns; }
+
+std::optional<std::vector<char>> fileOf(int car, std::string_view file)
+{
+    std::filesystem::path place;
+    {
+        const std::lock_guard lock(g_addOnsMutex);
+        const auto found = std::ranges::find_if(g_addOns, [&](const AddOn& addOn) { return std::ranges::find(addOn.cars, car) != addOn.cars.end(); });
+        if (found == g_addOns.end() || found->received)
+            return std::nullopt;
+        place = found->place;
+    }
+    return Source(place).readIfThere(file); // anew each time: whoever makes the car may be changing it
+}
 
 std::vector<std::filesystem::path> addOnsIn(const std::filesystem::path& folder)
 {

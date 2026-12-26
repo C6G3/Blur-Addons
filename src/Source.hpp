@@ -23,6 +23,9 @@ public:
     /// Throws std::runtime_error when it can't be read.
     [[nodiscard]] std::vector<char> read(const std::string& file);
 
+    /// The same for a file that doesn't have to be there. Upper and lower case are the same.
+    [[nodiscard]] std::optional<std::vector<char>> readIfThere(std::string_view file);
+
     [[nodiscard]] bool isArchive() const { return m_archive.has_value(); }
 
 private:

@@ -47,6 +47,12 @@ std::vector<char> Source::read(const std::string& file)
     return data;
 }
 
+std::optional<std::vector<char>> Source::readIfThere(std::string_view file)
+{
+    const auto found = std::ranges::find_if(m_files, [&](const std::string& one) { return compareNoCase(one, file) == 0; });
+    return found != m_files.end() ? std::optional(read(*found)) : std::nullopt;
+}
+
 bool isKind(const std::filesystem::path& file, std::string_view folder, std::string_view ending)
 {
     return compareNoCase(file.parent_path().string(), folder) == 0 && compareNoCase(file.extension().string(), ending) == 0;

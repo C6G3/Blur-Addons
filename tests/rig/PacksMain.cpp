@@ -39,11 +39,28 @@ namespace {
 
 using rig::check;
 
+constexpr std::string_view kTriggerSounds = "trigger sounds"; ///< the folder that is for another plugin
+
+/// What another plugin gets when it asks for a file of the add-on: for one that is named like it, or for a sound.
+void checkForOthers(const addon::AddOn& addOn)
+{
+    addon::Source source(addOn.place);
+    for (const std::string& file : source.files()) {
+        const bool isForOthers = addon::isKind(file, "", ".ini") || addon::isKind(file, "", ".lua") || addon::isKind(file, kTriggerSounds, ".wav");
+        for (const int car : addOn.cars)
+            if (isForOthers)
+                check(addOn.received ? !addon::fileOf(car, file) : addon::fileOf(car, file) == source.read(file),
+                      std::format("other plugins {} read {} of car {}", addOn.received ? "can't" : "can", file, static_cast<unsigned>(car)));
+    }
+    if (!addOn.cars.empty())
+        check(!addon::fileOf(addOn.cars.front(), "no such file.ini") && !addon::fileOf(1, "BlurAddOns.ini"), "  and nothing that isn't there");
+}
+
 /// Asks the game for every file in the folders of an add-on.
 void checkFiles(const std::filesystem::path& addOn)
 {
     for (const auto& folder : std::filesystem::directory_iterator(addOn)) {
-        if (!folder.is_directory())
+        if (!folder.is_directory() || addon::compareNoCase(folder.path().filename().string(), kTriggerSounds) == 0)
             continue;
         for (const auto& entry : std::filesystem::recursive_directory_iterator(folder)) {
             if (!entry.is_regular_file())
@@ -60,8 +77,8 @@ void checkArchive(const std::filesystem::path& addOn)
 {
     addon::PakFile archive(addOn);
     for (const addon::PakFile::Entry& entry : archive.entries()) {
-        if (entry.path.find('\\') == std::string::npos)
-            continue; // a data pack, for the plugin
+        if (entry.path.find('\\') == std::string::npos || addon::isKind(entry.path, kTriggerSounds, ".wav"))
+            continue; // for the plugin
         const bool found = rig::whereGameLooks("/" + entry.path) == "\\" + entry.path;
         check(found && rig::readInGame("/" + entry.path) == archive.read(entry), std::format("/{} is {}in {}", entry.path, found ? "" : "not ", addOn.filename().string()));
     }
@@ -164,6 +181,7 @@ void run(const std::filesystem::path& folder, const std::filesystem::path& addOn
             checkFiles(addOn.place);
         else if (addOn.place.extension() == ".pak")
             checkArchive(addOn.place);
+        checkForOthers(addOn);
         if (addon::Source source(addOn.place); !late) // the cars of others come without pictures
             for (std::filesystem::path file : source.files())
                 if (addon::isKind(file, "ui\\data", ".bpr"))

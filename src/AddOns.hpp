@@ -2,12 +2,19 @@
 // Add-ons bring new things into the game, for example a car. They stand in the folder "addons" next to Blur.exe,
 // each in a folder of its own:
 //
-//   addons\chiron\addon.ini                       what the plugin has to know about it (doesn't have to be there)
 //   addons\chiron\chiron.bin                      data that the game reads together with its own
 //   addons\chiron\models\vehicles\chiron.model    files, in the same folders as in the game's archives
 //   addons\chiron\ui\data\chiron.bpr              pictures for the menus
 //   addons\chiron\loc\chiron.loc                  texts for the menus
 //   addons\chiron\audio\chiron.wbl                which sound banks its sound graphs need
+//
+// What a plugin has to know about the car stands in a file named like that plugin. Where the file is missing, or the plugin,
+// all is as usual:
+//
+//   addons\chiron\BlurAddOns.ini                  for this one: see AddOn. (Until 0.10 it was called addon.ini)
+//   addons\chiron\BlurAdvancedCamera.ini          where the views of that plugin are in this car
+//   addons\chiron\BlurTriggers.ini                what can be opened and clicked in it
+//   addons\chiron\trigger sounds\door open.wav    ... and sounds for that
 //
 // The same as one file is addons\chiron.pak; tools/make_pak.py makes it out of the folder, and when both are
 // there, the folder counts. An add-on that is nothing but data can also be a single .bin in "addons".
@@ -16,7 +23,9 @@
 #include "Package.hpp"
 
 #include <filesystem>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace addon {
@@ -25,13 +34,17 @@ struct AddOn {
     std::string name;            ///< chiron, or chiron.pak
     std::filesystem::path place; ///< its folder or file
     std::vector<int> cars;       ///< what the game's functions want: Amax.LoadCar(number)
-    std::string standIn;         ///< addon.ini, StandIn: the car of the game that others see who don't have it
-    bool shared = true;          ///< addon.ini, Share: others in a LAN race see it and not the stand-in
+    std::string standIn;         ///< StandIn=: the car of the game that others see who don't have it
+    bool shared = true;          ///< Share=: others in a LAN race see it and not the stand-in
     bool received = false;       ///< it is the car of another player, and nobody drives it here
 };
 
 /// Everything that is in the game now. Only for the thread that runs the menus.
 const std::vector<AddOn>& addOns();
+
+/// A file of the add-on that brings this car: "BlurTriggers.ini", or "trigger sounds\\door open.wav". Upper and lower case
+/// are the same. Nothing when it isn't there. From any thread.
+std::optional<std::vector<char>> fileOf(int car, std::string_view file);
 
 /// The folders and files of every add-on in there that is switched on. Anything else, a text file say, isn't one.
 std::vector<std::filesystem::path> addOnsIn(const std::filesystem::path& folder);
