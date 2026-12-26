@@ -82,7 +82,7 @@ def camera_lines(cameras):
             raise SystemExit(f'"cameras": {view} {numbers} should be one of these: '
                              + ", ".join(f"{name} with {count} numbers" for name, (_, count, _) in CAMERAS.items()))
         line, _, meaning = CAMERAS[view]
-        lines += [f"; {meaning}", f"{line}=" + " ".join(f"{number:.2f}" for number in numbers)]
+        lines += [f"; {meaning}", f"{line}=" + " ".join(f"{number:.3f}" for number in numbers)]
     if lines:
         lines.insert(0, "; For the plugin BlurAdvancedCamera. Without it nobody reads this.")
     return "".join(line + "\n" for line in lines)
