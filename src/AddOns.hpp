@@ -17,7 +17,7 @@
 //   addons\chiron\trigger sounds\door open.wav    ... and sounds for that
 //   addons\chiron\BlurCef.ini                     which of its screens and dials show a web page
 //   addons\chiron\BlurCef\dash.html               ... and the pages, with all that belongs to them
-//   addons\chiron\lua\dash.lua                    a script that BlurTriggers.ini or BlurCef.ini names; BlurScriptHook runs it
+//   addons\chiron\lua\dash.lua                    scripts: BlurScriptHook runs all of them while the player drives the car
 //
 // The same as one file is addons\chiron.pak; tools/make_pak.py makes it out of the folder, and when both are
 // there, the folder counts. An add-on that is nothing but data can also be a single .bin in "addons".
@@ -48,6 +48,10 @@ const std::vector<AddOn>& addOns();
 /// A file of the add-on that brings this car: "BlurTriggers.ini", or "trigger sounds\\door open.wav". Upper and lower case
 /// are the same. Nothing when it isn't there. From any thread.
 std::optional<std::vector<char>> fileOf(int car, std::string_view file);
+
+/// The names of the files in a folder of that add-on, "lua" for example, without those in folders inside it. What is switched off with a
+/// _ in front of its name isn't among them. Nothing when no add-on of this PC brings the car.
+std::optional<std::vector<std::string>> filesIn(int car, std::string_view folder);
 
 /// The folders and files of every add-on in there that is switched on. Anything else, a text file say, isn't one.
 std::vector<std::filesystem::path> addOnsIn(const std::filesystem::path& folder);

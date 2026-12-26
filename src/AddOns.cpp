@@ -481,17 +481,31 @@ void load(const std::filesystem::path& place, std::vector<DataPack> packs, bool 
 
 const std::vector<AddOn>& addOns() { return g_addOns; }
 
+/// The add-on that brings this car. None for one that came from another player.
+static std::optional<std::filesystem::path> placeOf(int car)
+{
+    const std::lock_guard lock(g_addOnsMutex);
+    const auto found = std::ranges::find_if(g_addOns, [&](const AddOn& addOn) { return std::ranges::find(addOn.cars, car) != addOn.cars.end(); });
+    return found != g_addOns.end() && !found->received ? std::optional(found->place) : std::nullopt;
+}
+
 std::optional<std::vector<char>> fileOf(int car, std::string_view file)
 {
-    std::filesystem::path place;
-    {
-        const std::lock_guard lock(g_addOnsMutex);
-        const auto found = std::ranges::find_if(g_addOns, [&](const AddOn& addOn) { return std::ranges::find(addOn.cars, car) != addOn.cars.end(); });
-        if (found == g_addOns.end() || found->received)
-            return std::nullopt;
-        place = found->place;
-    }
-    return Source(place).readIfThere(file); // anew each time: whoever makes the car may be changing it
+    const std::optional<std::filesystem::path> place = placeOf(car);
+    return place ? Source(*place).readIfThere(file) : std::nullopt; // anew each time: whoever makes the car may be changing it
+}
+
+std::optional<std::vector<std::string>> filesIn(int car, std::string_view folder)
+{
+    const std::optional<std::filesystem::path> place = placeOf(car);
+    if (!place)
+        return std::nullopt;
+    const Source source(*place);
+    std::vector<std::string> names;
+    for (const std::filesystem::path file : source.files())
+        if (compareNoCase(file.parent_path().string(), folder) == 0)
+            names.push_back(file.filename().string());
+    return names;
 }
 
 std::vector<std::filesystem::path> addOnsIn(const std::filesystem::path& folder)

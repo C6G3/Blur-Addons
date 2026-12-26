@@ -55,8 +55,16 @@ void checkForOthers(const addon::AddOn& addOn)
                 check(addOn.received ? !addon::fileOf(car, file) : addon::fileOf(car, file) == source.read(file),
                       std::format("other plugins {} read {} of car {}", addOn.received ? "can't" : "can", file, static_cast<unsigned>(car)));
     }
-    if (!addOn.cars.empty())
-        check(!addon::fileOf(addOn.cars.front(), "no such file.ini") && !addon::fileOf(1, "BlurAddOns.ini"), "  and nothing that isn't there");
+    if (addOn.cars.empty())
+        return;
+    check(!addon::fileOf(addOn.cars.front(), "no such file.ini") && !addon::fileOf(1, "BlurAddOns.ini"), "  and nothing that isn't there");
+    std::vector<std::string> scripts;
+    for (const std::string& file : source.files())
+        if (addon::isKind(file, "lua", ".lua"))
+            scripts.push_back(std::filesystem::path(file).filename().string());
+    const std::optional<std::vector<std::string>> listed = addon::filesIn(addOn.cars.front(), "LUA");
+    check(addOn.received ? !listed : listed == scripts, std::format("  they {} see the {} scripts it has", addOn.received ? "can't" : "can", scripts.size()));
+    check(!addon::filesIn(1, "lua") && (addOn.received || addon::filesIn(addOn.cars.front(), "no such folder")->empty()), "  and none where there are none");
 }
 
 /// Asks the game for every file in the folders of an add-on.

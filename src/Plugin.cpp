@@ -18,6 +18,7 @@
 #include <exception>
 #include <mutex>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -121,6 +122,26 @@ extern "C" __declspec(dllexport) int __cdecl BlurAddOnsRead(int car, const char*
         return static_cast<int>(content->size());
     } catch (const std::exception& error) {
         addon::warning("{} can't be read: {}.", file, error.what());
+        return -1;
+    }
+}
+
+/// For other plugins: the names of all files in a folder of that add-on, "lua" for example, with a line break after each. Copies as much
+/// as there is room for, and returns how long the whole list is; -1 when no add-on of this PC brings the car. From any thread.
+extern "C" __declspec(dllexport) int __cdecl BlurAddOnsList(int car, const char* folder, char* buffer, int room)
+{
+    try {
+        const std::optional<std::vector<std::string>> names = folder != nullptr ? addon::filesIn(car, folder) : std::nullopt;
+        if (!names)
+            return -1;
+        std::string list;
+        for (const std::string& name : *names)
+            list += name + '\n';
+        if (buffer != nullptr && room > 0)
+            std::copy_n(list.begin(), std::min(list.size(), static_cast<std::size_t>(room)), buffer);
+        return static_cast<int>(list.size());
+    } catch (const std::exception& error) {
+        addon::warning("The folder {} can't be read: {}.", folder, error.what());
         return -1;
     }
 }
