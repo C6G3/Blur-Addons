@@ -1,6 +1,9 @@
-# These don't need Blur: what goes from PC to PC in a local network, and the files with the pictures of all add-ons.
+# These don't need Blur: what goes from PC to PC in a local network, the files with the pictures of all add-ons, and what
+# an add-on says to BlurAdvancedCamera.
 add_executable(exchange_test ExchangeMain.cpp)
 target_link_libraries(exchange_test PRIVATE addons)
+add_executable(camera_test CameraMain.cpp)
+target_link_libraries(camera_test PRIVATE addons)
 add_executable(pictures_test PicturesMain.cpp)
 target_link_libraries(pictures_test PRIVATE addons)
 

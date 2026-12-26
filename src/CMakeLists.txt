@@ -1,6 +1,7 @@
 # Everything but the plugin's start, so that the tests can use it too.
 add_library(addons STATIC
     AddOns.cpp
+    Camera.cpp
     CarFiles.cpp
     DataPack.cpp
     Exchange.cpp

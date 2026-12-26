@@ -21,6 +21,8 @@ In the folder of a car:
 Files that car.json can name, next to it or with a full path: "model", a 3D model of Blur (.model);
 "wheels", the same for its wheels; "picture", the car for the menus, and "badge", the maker's logo (.png).
 With "share": false, other players in a local network see the car of the game that this one was made from.
+"cameras": {"interior": [0, 0.05, 0.1]} says where the views of the plugin BlurAdvancedCamera are in this car: "interior"
+moves the driver's eyes to the right, up and forward, "far" and "close" are a distance and a height each.
 
 [game folder] is the one with Blur.exe. The files of the game are only read.
 """
@@ -50,6 +52,13 @@ StandIn={stand_in}
 Share={share}
 """
 
+# "cameras" in car.json: (line in addon.ini, how many numbers, what it says about them)
+CAMERAS = {
+    "interior": ("CameraInterior", 3, "The driver's eyes, in metres from where they are otherwise: right, up, forward."),
+    "far": ("CameraFar", 2, "The view from further away: how far (1 is the game's own camera), and metres higher."),
+    "close": ("CameraClose", 2, "The view from close up: the same two numbers."),
+}
+
 
 # The game's data ------------------------------------------------------------------------------------
 
@@ -63,6 +72,20 @@ def read_files(game, endings=(".bin", ".xt")):
 def read_packs(game):
     """{file name: Pack} of the packs that every part of the game uses."""
     return {name.rsplit("\\", 1)[-1]: flask_pack.Pack.read(content) for name, content in read_files(game) if "\\xt\\" in name}
+
+
+def camera_lines(cameras):
+    """What addon.ini says about the views of BlurAdvancedCamera."""
+    lines = []
+    for view, numbers in cameras.items():
+        if view not in CAMERAS or len(numbers) != CAMERAS[view][1]:
+            raise SystemExit(f'"cameras": {view} {numbers} should be one of these: '
+                             + ", ".join(f"{name} with {count} numbers" for name, (_, count, _) in CAMERAS.items()))
+        line, _, meaning = CAMERAS[view]
+        lines += [f"; {meaning}", f"{line}=" + " ".join(f"{number:.2f}" for number in numbers)]
+    if lines:
+        lines.insert(0, "; For the plugin BlurAdvancedCamera. Without it nobody reads this.")
+    return "".join(line + "\n" for line in lines)
 
 
 def name_of(pack, record):
@@ -299,7 +322,8 @@ def build_car(given):
             raise SystemExit(f"{out} is there already, and it isn't this car")
         shutil.rmtree(out)
     out.mkdir(parents=True)
-    (out / "addon.ini").write_text(ADDON_INI.format(stand_in=game.names[base], share=int(recipe.get("share", True))), encoding="utf-8")
+    ini = ADDON_INI.format(stand_in=game.names[base], share=int(recipe.get("share", True))) + camera_lines(recipe.get("cameras", {}))
+    (out / "addon.ini").write_text(ini, encoding="utf-8")
     (out / f"{key}.bin").write_bytes(flask_values.make(game.schema(CAR), records).write())
     # The game reads them in the order of their names. A sound looks up its wiring at once, so that comes before it.
     for name, like, made in (("flares", FLARE, flares), ("handling", HANDLING, handling), ("look", MATERIALS, look),

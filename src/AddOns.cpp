@@ -1,5 +1,6 @@
 #include "AddOns.hpp"
 
+#include "Camera.hpp"
 #include "Guard.hpp"
 #include "Hook.hpp"
 #include "Log.hpp"
@@ -406,6 +407,7 @@ void load(const std::filesystem::path& place, std::vector<DataPack> packs, bool 
     AddOn addOn{.name = place.filename().string(), .place = place, .received = received};
     Database& database = addon::database();
     Source source(place);
+    std::string ini;
 
     // All of it or nothing: with the same car there twice, one would get the 3D model of the other.
     for (const std::string& file : source.files()) {
@@ -413,8 +415,9 @@ void load(const std::filesystem::path& place, std::vector<DataPack> packs, bool 
             throw std::runtime_error(file + " would take the place of a file that is there already");
         if (compareNoCase(file, "addon.ini") == 0) {
             const std::vector<char> text = source.read(file);
-            addOn.standIn = iniValue({text.data(), text.size()}, "StandIn");
-            addOn.shared = iniValue({text.data(), text.size()}, "Share") != "0";
+            ini.assign(text.begin(), text.end());
+            addOn.standIn = iniValue(ini, "StandIn");
+            addOn.shared = iniValue(ini, "Share") != "0";
         } else if (isKind(file, "", ".bin"))
             packs.push_back({file, source.read(file)});
     }
@@ -448,6 +451,8 @@ void load(const std::filesystem::path& place, std::vector<DataPack> packs, bool 
         attempt(addOn.name, [&] { loadPack(addOn.name, file, std::move(pack), database); });
     for (int i = cars; i < carCount(); ++i) // new ones go to the end of the game's list
         addOn.cars.push_back(memoryAt<const blur::Car* const*>(blur::address::kCars)[i]->number);
+    if (!received) // nobody here sits in the car of another player
+        attempt(addOn.name, [&] { tellCamera(cameraSettings(), ini, addOn.name, addOn.cars); });
 
     if (received) { // the game has done its own part of this long ago
         if (hasSounds && soundList()->wirings.count > wirings)

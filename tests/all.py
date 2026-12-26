@@ -15,7 +15,7 @@ def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     game, tests = sys.argv[1], PROJECT / "tests"
-    results = {}
+    results = {"the places of the cameras": subprocess.run([PROJECT / "build/tests/Release/camera_test.exe"]).returncode}
     with tempfile.TemporaryDirectory(dir=PROJECT / "build") as folder:
         results["files with pictures"] = subprocess.run([PROJECT / "build/tests/Release/pictures_test.exe", folder]).returncode
         results["cars from PC to PC"] = subprocess.run([PROJECT / "build/tests/Release/exchange_test.exe", folder]).returncode
