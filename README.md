@@ -48,6 +48,7 @@ They all work side by side, and none of them has to be there. An add-on car can 
 | --- | --- |
 | [BlurAdvancedCamera](https://github.com/C6G3/BlurAdvancedCamera) | more views on your car, also from the driver's seat. The car says where your eyes belong; where you move the camera yourself comes first |
 | [BlurTriggers](https://github.com/C6G3/BlurTriggers) | opens doors and lids with the mouse. The car can have things to click and sounds that only it has |
+| [BlurCef](https://github.com/C6G3/BlurCEF) | web pages in the game. The car can have live dials and displays on its dashboard |
 | [BlurScriptHook](https://github.com/C6G3/BlurScriptHook) | a console and Lua scripts. It has to be **0.8 or newer** |
 
 In the folder of a car, the settings for a plugin stand in a file called like the plugin, for example `BlurTriggers.ini`.

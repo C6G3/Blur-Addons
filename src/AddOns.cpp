@@ -409,6 +409,9 @@ std::vector<std::string> foldersOf(const std::vector<std::string>& files)
     return folders;
 }
 
+/// Folders in an add-on that are for other plugins: BlurTriggers, BlurCef and BlurScriptHook. The game has no use for them.
+constexpr std::string_view kOfOthers[] = {"trigger sounds", "BlurCef", "lua"};
+
 /// Brings an add-on into the game. `packs` are the data packs of a car from another player, which has none among its files.
 /// Throws when nothing of it can be used; smaller problems only go to the log.
 void load(const std::filesystem::path& place, std::vector<DataPack> packs, bool received)
@@ -438,7 +441,7 @@ void load(const std::filesystem::path& place, std::vector<DataPack> packs, bool 
     const std::string where = source.isArchive() ? "\\" : place.string() + "\\";
     std::string names;
     for (const std::string& folder : folders) {
-        if (compareNoCase(folder, "trigger sounds") == 0) // the game has no use for them
+        if (std::ranges::any_of(kOfOthers, [&](std::string_view other) { return compareNoCase(folder, other) == 0; }))
             continue;
         if (compareNoCase(folder, "gamedata") == 0) { // the game checks the signature of these
             warning("Add-on {}: its folder gamedata is left out, the game's own data stays as it is.", addOn.name);

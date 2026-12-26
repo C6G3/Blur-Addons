@@ -31,7 +31,10 @@ stand next to it, and go into the add-on as they are. A plugin whose file isn't 
                               and forward; Far=1.6 0.15 and Close=0.68 0 are a distance and a height each
     BlurTriggers.ini          what can be opened and clicked in it, where that differs from other cars
     trigger sounds            a folder with sounds for that (.wav), under the names that BlurTriggers.ini has for them
-    *.lua                     scripts with the functions that BlurTriggers.ini names; the plugin BlurScriptHook runs them
+    BlurCef.ini               which of its screens and dials show a web page
+    BlurCef                   a folder with these pages and all that belongs to them
+    lua                       a folder with scripts: the functions that BlurTriggers.ini and BlurCef.ini name. The plugin
+                              BlurScriptHook runs them
 
 [game folder] is the one with Blur.exe. The files of the game are only read.
 """
@@ -334,7 +337,8 @@ def build_car(given):
     if pictures:
         (out / "ui" / "data").mkdir(parents=True)
         (out / "ui" / "data" / f"{key}.bpr").write_bytes(menu_files.picture_pack(pictures))
-    for source in [*given.car.glob("*.ini"), *given.car.glob("*.lua"), *given.car.glob("trigger sounds/*.wav")]:
+    of_others = [path for folder in ("trigger sounds", "BlurCef", "lua") for path in given.car.glob(f"{folder}/**/*") if path.is_file()]
+    for source in [*given.car.glob("*.ini"), *given.car.glob("*.lua"), *of_others]:
         copies[source.relative_to(given.car).as_posix()] = source
     for place, source in copies.items():
         (out / place).parent.mkdir(parents=True, exist_ok=True)

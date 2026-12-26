@@ -15,6 +15,9 @@
 //   addons\chiron\BlurAdvancedCamera.ini          where the views of that plugin are in this car
 //   addons\chiron\BlurTriggers.ini                what can be opened and clicked in it
 //   addons\chiron\trigger sounds\door open.wav    ... and sounds for that
+//   addons\chiron\BlurCef.ini                     which of its screens and dials show a web page
+//   addons\chiron\BlurCef\dash.html               ... and the pages, with all that belongs to them
+//   addons\chiron\lua\dash.lua                    a script that BlurTriggers.ini or BlurCef.ini names; BlurScriptHook runs it
 //
 // The same as one file is addons\chiron.pak; tools/make_pak.py makes it out of the folder, and when both are
 // there, the folder counts. An add-on that is nothing but data can also be a single .bin in "addons".

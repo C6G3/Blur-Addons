@@ -39,14 +39,17 @@ namespace {
 
 using rig::check;
 
-constexpr std::string_view kTriggerSounds = "trigger sounds"; ///< the folder that is for another plugin
+constexpr std::string_view kOfOthers[] = {"trigger sounds", "BlurCef", "lua"}; ///< the folders that are for other plugins
 
-/// What another plugin gets when it asks for a file of the add-on: for one that is named like it, or for a sound.
+bool isOfOthers(std::string_view folder) { return std::ranges::any_of(kOfOthers, [&](std::string_view other) { return addon::compareNoCase(folder, other) == 0; }); }
+bool isInFolderOfOthers(std::string_view file) { return file.find('\\') != std::string_view::npos && isOfOthers(file.substr(0, file.find('\\'))); }
+
+/// What another plugin gets when it asks for a file of the add-on: for one that is named like it, for a sound, a web page or a script.
 void checkForOthers(const addon::AddOn& addOn)
 {
     addon::Source source(addOn.place);
     for (const std::string& file : source.files()) {
-        const bool isForOthers = addon::isKind(file, "", ".ini") || addon::isKind(file, "", ".lua") || addon::isKind(file, kTriggerSounds, ".wav");
+        const bool isForOthers = addon::isKind(file, "", ".ini") || addon::isKind(file, "", ".lua") || isInFolderOfOthers(file);
         for (const int car : addOn.cars)
             if (isForOthers)
                 check(addOn.received ? !addon::fileOf(car, file) : addon::fileOf(car, file) == source.read(file),
@@ -60,7 +63,7 @@ void checkForOthers(const addon::AddOn& addOn)
 void checkFiles(const std::filesystem::path& addOn)
 {
     for (const auto& folder : std::filesystem::directory_iterator(addOn)) {
-        if (!folder.is_directory() || addon::compareNoCase(folder.path().filename().string(), kTriggerSounds) == 0)
+        if (!folder.is_directory() || isOfOthers(folder.path().filename().string()))
             continue;
         for (const auto& entry : std::filesystem::recursive_directory_iterator(folder)) {
             if (!entry.is_regular_file())
@@ -77,7 +80,7 @@ void checkArchive(const std::filesystem::path& addOn)
 {
     addon::PakFile archive(addOn);
     for (const addon::PakFile::Entry& entry : archive.entries()) {
-        if (entry.path.find('\\') == std::string::npos || addon::isKind(entry.path, kTriggerSounds, ".wav"))
+        if (entry.path.find('\\') == std::string::npos || isInFolderOfOthers(entry.path))
             continue; // for the plugin
         const bool found = rig::whereGameLooks("/" + entry.path) == "\\" + entry.path;
         check(found && rig::readInGame("/" + entry.path) == archive.read(entry), std::format("/{} is {}in {}", entry.path, found ? "" : "not ", addOn.filename().string()));
