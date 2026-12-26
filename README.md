@@ -41,6 +41,9 @@ about 170 cars.
 An add-on car can drive in every event, also where the event doesn't allow its class; `AnyEvent=0` in
 `[game folder]\scripts\BlurAddOns.ini` changes that.
 
+With [BlurAdvancedCamera](https://github.com/C6G3/BlurAdvancedCamera), more views on your car, you can also sit in it. An
+add-on car can bring the right place for your eyes, and where you move the camera yourself comes first.
+
 ## If something is wrong
 
 Look into `[game folder]\scripts\BlurAddOns.log`. The plugin writes it anew whenever the game starts: which cars came along,

@@ -48,6 +48,11 @@ int main()
     addon::tellCamera(ini, "CameraInterior=in front of the wheel\n", "chiron", cars);
     check(has(ini, "AddOnInterior=0.00 0.07 0.12") && !has(ini, "wheel"), "words are left out");
 
+    const std::string name = std::filesystem::path(L"Citro\u00EBn").string();
+    const int another[] = {77};
+    addon::tellCamera(ini, "CameraClose=0.70 0.00\n", name, another);
+    check(has(ini, ("[Car 77]\nAddOnClose=0.70 0.00\nName=" + name + "\n").c_str()), "a name keeps its special letters");
+
     check(addon::cameraSettings().empty(), "without BlurAdvancedCamera there is no such file");
     addon::tellCamera({}, "CameraInterior=0.00 0.05 0.10\n", "chiron", cars);
 

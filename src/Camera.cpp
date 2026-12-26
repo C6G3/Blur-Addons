@@ -30,7 +30,7 @@ public:
     /// Leaves the file alone when it says that already. An empty value takes the line away.
     void write(const wchar_t* key, std::string_view value) const
     {
-        const std::wstring wanted(value.begin(), value.end());
+        const std::wstring wanted = std::filesystem::path(value).wstring(); // names come in the code page of this Windows
         if (read(key) != wanted && !WritePrivateProfileStringW(m_name.c_str(), key, wanted.empty() ? nullptr : wanted.c_str(), m_file.c_str()))
             warning("The settings of BlurAdvancedCamera can't be written (Windows says {}).", GetLastError());
     }

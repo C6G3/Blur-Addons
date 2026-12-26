@@ -36,6 +36,8 @@ jobs:
           New-Item test -ItemType Directory | Out-Null
           .\build\tests\Release\pictures_test.exe test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\build\tests\Release\camera_test.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           .\build\tests\Release\exchange_test.exe test
           exit $LASTEXITCODE
 
